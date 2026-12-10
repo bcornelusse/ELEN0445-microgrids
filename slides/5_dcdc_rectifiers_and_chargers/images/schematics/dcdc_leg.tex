@@ -1,0 +1,21 @@
+\begin{circuitikz}[scale=0.72, transform shape, american]
+  % Basic 2-switch half-bridge DC-DC leg
+  \coordinate (Top) at (1.5, 3.6);
+  \coordinate (Mid) at (1.5, 1.8);
+  \coordinate (Bot) at (1.5, 0.0);
+
+  \draw (0, 3.6) node[left]{$+$} to[short, o-] (Top);
+  \draw (0, 0.0) node[left]{$-$} to[short, o-] (Bot);
+  \draw (0, 3.6) to[open, v=$V_h$] (0, 0.0);
+
+  \draw (Top) -- (1.5, 3.1) node[nigfete, anchor=D, name=q1]{} node[right=0.1cm]{\scriptsize $q_1$};
+  \draw (q1.S) -- (Mid);
+  \draw (Mid) -- (1.5, 1.3) node[nigfete, anchor=D, name=q2]{} node[right=0.1cm]{\scriptsize $q_2$};
+  \draw (q2.S) -- (Bot);
+
+  % Output LC port
+  \draw (Mid) to[L, l=$L$, color=tGreenBlue] (3.8, 1.8) coordinate(OutP) to[short, -o] (4.9, 1.8);
+  \draw (OutP) to[C, l_=$C$, color=tOrange] (3.8, 0.0) -- (Bot);
+  \draw (Bot) to[short, -o] (4.9, 0.0);
+  \draw (4.9, 1.8) to[open, v=$V_l$] (4.9, 0.0);
+\end{circuitikz}

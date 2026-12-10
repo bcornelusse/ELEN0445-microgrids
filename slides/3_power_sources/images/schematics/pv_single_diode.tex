@@ -1,0 +1,15 @@
+\begin{circuitikz}[scale=0.78, transform shape, american]
+  % 5-parameter single-diode PV cell equivalent circuit
+  \draw (0,0) to[isource, l=$I_L$, color=tOrange] (0,2.8)
+        -- (4.4,2.8)
+        to[R, l=$R_s$, color=tDarkBg] (6.4,2.8)
+        to[short, -o, i=$I$] (7.0,2.8) node[right]{$+$};
+  \draw (0,0) -- (6.4,0) to[short, -o] (7.0,0) node[right]{$-$};
+
+  % Diode branch (vertical, arrow pointing down)
+  \draw (2.2,2.8) to[D, l={$D\,(I_0,\,n)$}, color=tGreenBlue] (2.2,0);
+  % Shunt resistor
+  \draw (4.2,2.8) to[R, l=$R_{sh}$, color=tGreenBlueLight] (4.2,0);
+
+  \draw (7.0,2.8) to[open, v=$V$] (7.0,0);
+\end{circuitikz}

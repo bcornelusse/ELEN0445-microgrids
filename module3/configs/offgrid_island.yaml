@@ -1,0 +1,56 @@
+name: offgrid_island
+description: "Off-grid PV + Battery + Backup Genset microgrid (Stage 1 & Stage 4 base case)."
+grid:
+  connected: false
+  p_imp_max_kw: 0.0
+  p_exp_max_kw: 0.0
+  pi_imp_eur_kwh: 0.28
+  pi_exp_eur_kwh: 0.05
+  pi_peak_eur_kw: 0.0
+  capex_eur_kw: 150.0
+  capex_fixed_eur: 0.0
+  co2_kg_kwh: 0.18
+pv:
+  c_pv_kwp: 6.0
+  p_inv_max_kw: 6.0
+  c_pv_max_kwp: 25.0
+  capex_eur_kwp: 1000.0
+  inv_capex_eur_kw: 150.0
+  lifetime_years: 20
+  co2_kg_kwp: 1800.0
+battery:
+  c_bat_kwh: 12.0
+  p_inv_kw: 4.0
+  c_bat_max_kwh: 100.0
+  soc_init_frac: 0.50
+  soc_min_frac: 0.20
+  soc_max_frac: 0.90
+  eta_c: 0.95
+  eta_d: 0.95
+  c_rate_max: 1.0
+  pi_deg_eur_kwh: 0.01
+  capex_eur_kwh: 350.0
+  inv_capex_eur_kw: 150.0
+  lifetime_years: 10
+  co2_kg_kwh: 150.0
+genset:
+  enabled: true
+  p_max_kw: 4.0
+  p_min_kw: 0.0
+  fuel_cost_eur_kwh: 0.19
+  capex_eur_kw: 200.0
+  lifetime_years: 15
+  co2_kg_kwh: 0.30
+ev:
+  enabled: false
+heat_pump:
+  enabled: false
+shiftable_load:
+  enabled: false
+economics:
+  dt_minutes: 15
+  horizon_years: 20
+  discount_rate: 0.05
+  shed_penalty_eur_kwh: 10.0
+  spill_penalty_eur_kwh: 1.0
+  eps_bat_eur_kwh: 0.005

@@ -1,0 +1,37 @@
+\begin{tikzpicture}[
+  >=Stealth,
+  font=\sffamily,
+  blk/.style={draw, rounded corners=3pt, minimum height=0.68cm, align=center, font=\tiny\bfseries, inner sep=3pt},
+  conv/.style={blk, draw=tOrange!90!black, fill=tOrange!12, minimum width=1.15cm},
+  gen/.style={circle, draw=tGreenBlue, fill=tGreenBlue!12, thick, minimum size=0.62cm, font=\scriptsize\bfseries, inner sep=0pt}
+]
+  % --- Row 1: Type 1 Fixed-Speed SCIG ---
+  \node[anchor=west, font=\scriptsize\bfseries, text=tDarkBg] at (-0.2, 2.55) {Type 1: Fixed-Speed SCIG};
+  \node[blk, draw=black!60, fill=gray!10, minimum width=0.95cm] (gb1) at (0.6, 1.9) {Gearbox};
+  \node[gen] (g1) at (2.1, 1.9) {SCIG};
+  \node[blk, draw=tGreenBlue, fill=tGreenBlue!8, minimum width=1.2cm] (cap1) at (4.1, 1.2) {Soft-start\\+ $Q$ Cap};
+  \node[blk, draw=black!70, fill=gray!15, minimum width=0.95cm] (grid1) at (6.0, 1.9) {AC Grid\\(50 Hz)};
+  \draw[->, thick] (gb1) -- (g1);
+  \draw[->, thick] (g1) -- (grid1);
+  \draw[thick] (3.4, 1.9) -- (3.4, 1.2) -- (cap1.west);
+
+  % --- Row 2: Type 3 DFIG ---
+  \node[anchor=west, font=\scriptsize\bfseries, text=tGreenBlue] at (-0.2, 0.55) {Type 3: Doubly-Fed Induction (DFIG)};
+  \node[blk, draw=black!60, fill=gray!10, minimum width=0.95cm] (gb3) at (0.6, -0.15) {Gearbox};
+  \node[gen] (g3) at (2.1, -0.15) {DFIG};
+  \node[conv] (c3) at (4.1, -0.85) {Partial B2B\\($\sim 30\%$ $P_n$)};
+  \node[blk, draw=black!70, fill=gray!15, minimum width=0.95cm] (grid3) at (6.0, -0.15) {AC Grid};
+  \draw[->, thick] (gb3) -- (g3);
+  \draw[->, thick, tGreenBlue] (g3) -- (grid3) node[midway, above, font=\tiny]{Stator};
+  \draw[<->, thick, tOrange!90!black] (g3.south) |- (c3.west) node[pos=0.75, below, font=\tiny]{Rotor};
+  \draw[<->, thick, tOrange!90!black] (c3.east) -| (5.2, -0.15);
+
+  % --- Row 3: Type 4 Direct-Drive PMSG ---
+  \node[anchor=west, font=\scriptsize\bfseries, text=myRed] at (-0.2, -1.65) {Type 4: Full-Scale Converter (PMSG)};
+  \node[gen, draw=myRed, fill=myRed!10] (g4) at (1.3, -2.35) {PMSG};
+  \node[conv, draw=myRed, fill=myRed!10, minimum width=1.95cm] (c4) at (3.65, -2.35) {AC--DC--AC\\(100\% $P_n$)};
+  \node[blk, draw=black!70, fill=gray!15, minimum width=0.95cm] (grid4) at (6.0, -2.35) {AC Grid};
+  \draw[->, thick] (0.0, -2.35) -- (g4) node[midway, above, font=\tiny]{Direct};
+  \draw[->, thick, myRed] (g4) -- (c4);
+  \draw[->, thick, myRed] (c4) -- (grid4);
+\end{tikzpicture}

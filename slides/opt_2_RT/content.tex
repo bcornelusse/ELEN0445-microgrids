@@ -271,7 +271,7 @@ This leads to Problem~\eqref{eq:RT2}.
                    & p^{PV} \leq \bar{P}^{PV}  \label{eq:PV_2}\\
                    & -\underline{P}^{bat} \leq p^{bat} \leq \bar{P}^{bat}  \label{eq:bat_2}\\
                    & p^{gen} \leq \bar{P}^{gen}  \label{eq:gen_2}\\
-                   & p^{gen}, p^{PV}  \geq 0  \label{eq:nonneg_2}
+                   & p^{gen}, p^{PV}, {\color{red} p^+, p^-} \geq 0  \label{eq:nonneg_2}
 \end{align}
 \end{subequations}
 
@@ -296,22 +296,18 @@ This leads to Problem~\eqref{eq:RT2}.
 \end{frame}
 
 \begin{frame}[allowframebreaks]{Charge and discharge efficiencies}
-    To account for charge and discharge efficiencies, we can subdivide the battery power into charge and discharge powers as 
-    $$ p^{bat} = p^{bat, charge} - p^{bat, discharge}$$
+    To account for charge and discharge efficiencies, we subdivide battery power into charge and discharge powers (retaining the convention $p^{bat} > 0$ = discharging):
+    $$ p^{bat} = p^{bat, discharge} - p^{bat, charge}$$
     with $p^{bat, charge} \geq 0$ and $p^{bat, discharge} \geq 0$.
 
-    Then, the SoC update can be rewritten as
-    $$s^{bat}_{t+\Delta t} = S^{bat}_{t} + p^{bat, charge}_t  \eta^{charge} \Delta t - p^{bat, discharge}_t / \eta^{discharge} \Delta t $$
-    with $\eta^{charge} \in [0,1]$ and $\eta^{discharge} \in [0,1]$.
+    Then, the SoC update can be rewritten as (with $\Delta t$ converted to hours if $S^{bat}$ is in kWh and $p$ in kW):
+    $$s^{bat}_{t+\Delta t} = S^{bat}_{t} + p^{bat, charge}_t  \eta^{charge} \Delta t - \frac{p^{bat, discharge}_t}{\eta^{discharge}} \Delta t $$
+    with $\eta^{charge} \in (0,1]$ and $\eta^{discharge} \in (0,1]$.
 
     \begin{itemize}
-        \item Multiplying $p^{bat}$ by an average efficiency $\eta \in [0,1]$ would be fine for charging, but discharging the battery would lead to a problem in the energy balance.
-        \begin{block}{Example}
-            Assume $p^{bat} = -10 kW$, although the battery generates 10 kW over $\Delta t$, it will be discharged by only $10 kW \Delta t \times \eta$.    
-        \end{block}
-        \item The optimizer may lead to a solution with simultaneous charge and discharge. 
-        This can be avoided by adding constraints, such as $p^{bat, charge} \times p^{bat, discharge} = 0$, or introducing binary variables. The problem becomes either a non-linear program (NLP) or a mixed-integer linear program (MILP).
-        \item Non-linear efficiencies.
+        \item Multiplying $p^{bat}$ by a single average efficiency $\eta \in [0,1]$ would under-predict battery depletion during discharge!
+        \item \textbf{Simultaneous charge/discharge:} If $\eta^{charge}\eta^{discharge} < 1$ and marginal prices are positive, the LP relaxation naturally avoids simultaneous $p^{bat,c}, p^{bat,d} > 0$ (since round-trip cycling wastes energy). Under \emph{negative} prices or tight export caps, binary MILP variables are required!
+        \item Non-linear efficiencies (convex envelope models).
     \end{itemize}
 \end{frame}
 
@@ -340,12 +336,16 @@ This leads to Problem~\eqref{eq:RT2}.
     \end{center}
     
     The power balance must be updated to 
-    $$p^{PV}+p^{bat} +p^{gen} + p^- {\color{red} + p^{imp}}  = p^{load} + p^+ {\color{red} + p^{exp}} $$
-    but import $0 \leq p^{imp} \leq \bar{P^{imp}}$ and export limits $0 \leq p^{exp} \leq \bar{P^{exp}}$ must be considered. 
+    $$p^{PV}+p^{bat} +p^{gen} + p^- {\color{red} + p^{imp}}  = P^{load} + p^+ {\color{red} + p^{exp}} $$
+    but import $0 \leq p^{imp} \leq \bar{P}^{imp}$ and export limits $0 \leq p^{exp} \leq \bar{P}^{exp}$ must be considered. 
     They model either a physical or a contractual limit.
 
     The objective function must also be updated to consider the import $\pi^{imp}_t$ and export $\pi^{exp}_t$ prices : 
     $$\pi^{gen} p^{gen}  + \epsilon p^{bat} {\color{red}{+ \pi^{imp}_t p^{imp}_t - \pi^{exp}_t p^{exp}_t}} + V (p^+ + p^-)$$
+
+    \begin{alertblock}{LP Duality \& Shadow Prices}
+      \footnotesize The dual variable $\lambda^{\text{bal}}_t$ on the power balance constraint gives the \textbf{marginal cost (shadow price) of electricity} inside the microgrid (e.g., $0$ during PV curtailment, $\pi^{\text{imp}}_t$ when importing, $\pi^{\text{gen}}$ when genset sets the margin, or $V$ during shedding).
+    \end{alertblock}
 
     Other aspects may also be invoiced, such as the peak power or the power factor. However, they are usually estimated over a period of several weeks.
 \end{frame}
@@ -396,12 +396,12 @@ Open question: do you see other adaptations?
         \label{eq:RT3}
     \begin{align}
     \min        \quad  & \sum_{d \in\mathcal{D}^{PV}} {p^{PV}_d}^2 \label{eq:obj_3}\\
-    \text{s.t.} \quad  & \eqref{eq:bal_2} - \eqref{eq:nonneg_2}  \label{eq:const_3} \\
-                       & \pi^{gen} p^{gen}  + \epsilon p^{bat} + V (p^+ + p^-) = z_2^\star \label{eq:eq_obj_3}\\
-                       & (p^{gen} = p^{gen, (2), \star})\\
-                       & (p^{bat} = p^{bat, (2), \star})
+    \text{s.t.} \quad  & \text{Multi-device balance \& bounds } \forall d \in \mathcal{D} \label{eq:const_3} \\
+                       & \pi^{gen} p^{gen}  + \epsilon p^{bat} + V (p^+ + p^-) = z^{(2), \star} \label{eq:eq_obj_3}\\
+                       & p^{gen} = p^{gen, (2), \star}, \quad p^{bat} = p^{bat, (2), \star}
     \end{align}
     \end{subequations}
+    {\footnotesize \textit{Note:} Minimizing $\sum (p^{PV}_d)^2$ yields a convex Quadratic Program (QP) requiring a QP solver.}
 
 \end{frame}
 
@@ -421,11 +421,9 @@ Open question: do you see other adaptations?
         It is 9 AM, a car is charged at $50\%$, and we want it to be charged at $80\%$ at 5 PM.
     \end{block}
 
-    Include a penalty in the objective function on the difference between the SoC $s^{bat}_{t+\Delta t}$ and the target SoC $S^{bat, \dagger}$:
-    $$W (s^{bat}_{t+\Delta t} - s^{bat, \dagger})$$
-    with $W$ a coefficient wisely chosen.
-
-    Question: what will be the effect of this term?
+    Include a symmetric $L_1$ penalty (modeled linearly via auxiliary variable $\delta^S \ge |s^{bat}_{t+\Delta t} - S^{bat, \dagger}|$) in the objective:
+    $$W\,\delta^S \quad \text{s.t.} \quad \delta^S \ge s^{bat}_{t+\Delta t} - S^{bat, \dagger}, \;\; \delta^S \ge S^{bat, \dagger} - s^{bat}_{t+\Delta t}$$
+    with $W > 0$ (a signed linear term $W(s - S^\dagger)$ without $|\cdot|$ pushes SoC to an extreme bound rather than tracking $S^\dagger$!).
 
     A more involved method is proposed in \\
     \textit{Dumas, J., Dakir, S., Liu, C., \& Cornélusse, B. (2021). Coordination of operational planning and real-time optimization in microgrids. Electric Power Systems Research, 190, 106634.}

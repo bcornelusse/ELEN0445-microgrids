@@ -1,0 +1,37 @@
+\begin{tikzpicture}[
+  >=Stealth,
+  font=\sffamily,
+  conv/.style={thick, rounded corners=4pt, minimum width=2.4cm, minimum height=1.25cm,
+               align=center, inner sep=4pt, font=\scriptsize},
+  src/.style={rounded corners=3pt, draw=black!40, fill=gray!8, minimum width=2.55cm,
+              minimum height=0.72cm, align=center, font=\tiny, inner sep=3pt}
+]
+  % 4 Converter cards in a clean 2x2 grid
+  % Top-left: Rectifier (AC -> DC)
+  \node[conv, draw=tGreenBlue, fill=tGreenBlue!10] (rec) at (0, 1.8)
+    {\textbf{\color{tGreenBlue}\small Rectifier}\\AC $\longrightarrow$ DC};
+  \node[src, right=0.35cm of rec] (rec_ex)
+    {Wind PMSG, Microturbine,\\Grid-tied Charger};
+  \draw[->, thick, tGreenBlue] (rec.east) -- (rec_ex.west);
+
+  % Top-right / Bottom-left: DC-DC
+  \node[conv, draw=tOrange, fill=tOrange!12] (dcdc) at (0, 0)
+    {\textbf{\color{tOrange!90!black}\small DC--DC Converter}\\DC $\longleftrightarrow$ DC};
+  \node[src, right=0.35cm of dcdc] (dcdc_ex)
+    {PV MPPT, Fuel Cell Step-Up,\\Battery Charge/Discharge};
+  \draw[->, thick, tOrange!90!black] (dcdc.east) -- (dcdc_ex.west);
+
+  % Bottom: Inverter (DC -> AC)
+  \node[conv, draw=myRed, fill=myRed!10] (inv) at (6.4, 1.8)
+    {\textbf{\color{myRed}\small Inverter (VSC)}\\DC $\longleftrightarrow$ AC};
+  \node[src, right=0.35cm of inv] (inv_ex)
+    {PV / BESS Grid Interface,\\GFM Islanded Voltage Source};
+  \draw[->, thick, myRed] (inv.east) -- (inv_ex.west);
+
+  % AC-AC
+  \node[conv, draw=tDarkBg!80, fill=gray!12] (acac) at (6.4, 0)
+    {\textbf{\small AC--AC / B2B}\\AC ($f_1$) $\to$ DC $\to$ AC ($f_2$)};
+  \node[src, right=0.35cm of acac] (acac_ex)
+    {DFIG / Full-Converter Wind,\\High-Speed Microturbine};
+  \draw[->, thick, tDarkBg!80] (acac.east) -- (acac_ex.west);
+\end{tikzpicture}

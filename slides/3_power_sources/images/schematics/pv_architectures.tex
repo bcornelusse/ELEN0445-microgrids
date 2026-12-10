@@ -1,0 +1,58 @@
+\begin{tikzpicture}[
+  >=Stealth,
+  font=\sffamily,
+  pv/.style={draw=tOrange!90!black, fill=tYellowOrange!18, thick, minimum width=0.58cm, minimum height=0.36cm, font=\tiny, inner sep=1pt},
+  inv/.style={draw=tGreenBlue, fill=tGreenBlue!12, thick, rounded corners=2pt, minimum width=1.15cm, minimum height=0.58cm, align=center, font=\tiny\bfseries, inner sep=2pt},
+  opt/.style={draw=tOrange!90!black, fill=tOrange!14, thick, rounded corners=1.5pt, minimum width=0.58cm, minimum height=0.30cm, font=\tiny, inner sep=1pt}
+]
+  % --- 1. Central Inverter ---
+  \node[font=\scriptsize\bfseries, text=tDarkBg] at (1.1, 2.2) {1. Central Inverter};
+  \foreach \x in {0.3, 1.1, 1.9} {
+    \node[pv] (c1_\x) at (\x, 1.55) {PV};
+    \node[pv] (c2_\x) at (\x, 1.05) {PV};
+    \draw[thin] (\x, 1.37) -- (\x, 1.23);
+    \draw[thin] (\x, 0.87) -- (\x, 0.65);
+  }
+  \draw[thick] (0.3, 0.65) -- (1.9, 0.65);
+  \node[inv] (inv1) at (1.1, -0.05) {Central\\DC--AC};
+  \draw[->, thick] (1.1, 0.65) -- (inv1.north);
+  \draw[->, thick, tGreenBlue] (inv1.south) -- (1.1, -0.75) node[below, font=\tiny]{AC};
+
+  % --- 2. String / Multi-MPPT ---
+  \begin{scope}[shift={(3.4, 0)}]
+    \node[font=\scriptsize\bfseries, text=tGreenBlue] at (1.1, 2.2) {2. String Inverter};
+    \foreach \x/\lbl in {0.55/MPPT1, 1.65/MPPT2} {
+      \node[pv] at (\x, 1.55) {PV};
+      \node[pv] at (\x, 1.05) {PV};
+      \draw[thin] (\x, 1.37) -- (\x, 1.23);
+      \draw[->, thick] (\x, 0.87) -- (\x, 0.30);
+    }
+    \node[inv, minimum width=1.6cm] (inv2) at (1.1, -0.05) {String Inverter\\(Multi-MPPT)};
+    \draw[->, thick, tGreenBlue] (inv2.south) -- (1.1, -0.75) node[below, font=\tiny]{AC};
+  \end{scope}
+
+  % --- 3. String + DC Optimizers ---
+  \begin{scope}[shift={(6.8, 0)}]
+    \node[font=\scriptsize\bfseries, text=tOrange!90!black] at (1.1, 2.2) {3. DC Optimizers};
+    \foreach \x in {0.55, 1.65} {
+      \node[pv] at (\x, 1.62) {PV};
+      \node[opt] at (\x, 1.12) {DC/DC};
+      \draw[thin] (\x, 1.44) -- (\x, 1.27);
+      \draw[->, thick] (\x, 0.97) -- (\x, 0.30);
+    }
+    \node[inv, minimum width=1.45cm] (inv3) at (1.1, -0.05) {String\\DC--AC};
+    \draw[->, thick, tGreenBlue] (inv3.south) -- (1.1, -0.75) node[below, font=\tiny]{AC};
+  \end{scope}
+
+  % --- 4. Microinverters ---
+  \begin{scope}[shift={(10.2, 0)}]
+    \node[font=\scriptsize\bfseries, text=myRed] at (1.1, 2.2) {4. Microinverters};
+    \foreach \x in {0.45, 1.75} {
+      \node[pv] at (\x, 1.55) {PV};
+      \node[inv, draw=myRed, fill=myRed!10, minimum width=0.95cm, minimum height=0.48cm] (mi) at (\x, 0.65) {$\mu$-Inv};
+      \draw[->, thick] (\x, 1.37) -- (mi.north);
+      \draw[->, thick, myRed] (mi.south) -- (\x, -0.25);
+    }
+    \draw[ultra thick, myRed] (0.1, -0.25) -- (2.1, -0.25) node[right, font=\tiny\bfseries]{AC Bus};
+  \end{scope}
+\end{tikzpicture}

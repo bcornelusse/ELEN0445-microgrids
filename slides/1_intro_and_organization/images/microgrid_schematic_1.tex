@@ -1,0 +1,149 @@
+\begin{tikzpicture}[
+    >=Stealth,
+    font=\sffamily,
+    bus/.style={line width=2.4pt, black!85},
+    wire/.style={thick, black!80},
+    breaker/.style={draw=black!85, fill=white, thick, minimum size=0.24cm, inner sep=0pt},
+    pccbreaker/.style={draw=myRed, fill=white, very thick, minimum size=0.30cm, inner sep=0pt},
+    rotmachine/.style={circle, draw=black!80, thick, minimum size=0.72cm, inner sep=0pt, font=\small\bfseries},
+    lbl/.style={font=\scriptsize, align=center, text=black!90}
+]
+
+% Microgrid boundary (background layer so wires/nodes stay crisp on top)
+\begin{pgfonlayer}{background}
+    \draw[draw=myRed, very thick, rounded corners=4pt, fill=myRed!3]
+        (-5.7, -4.70) rectangle (5.7, 1.25);
+\end{pgfonlayer}
+
+% --- Public Grid & POI / PCC ---
+\node[circle, draw=black!85, fill=gray!10, thick, minimum size=0.72cm, inner sep=0pt] (grid) at (0, 2.15) {$\sim$};
+\node[anchor=west, font=\small\bfseries, text=black!90] at (0.55, 2.15) {Public grid};
+
+% PCC feeder and breaker right on the boundary
+\draw[wire] (grid.south) -- (0, 0.70);
+\node[pccbreaker] (pcc) at (0, 1.25) {};
+
+% Callout for POI / PCC
+\node[anchor=east, align=right, font=\scriptsize, text=myRed!85!black] (poilbl) at (-1.35, 1.90)
+    {\textbf{POI / PCC}\\{\scriptsize Point of Common Coupling}};
+\draw[-{Stealth[length=2.2mm]}, thick, myRed] (-1.30, 1.85) -- (-0.22, 1.30);
+
+% --- Bus 1 (Main AC) ---
+\draw[bus] (-4.4, 0.70) -- (4.4, 0.70);
+\node[anchor=west, font=\scriptsize\bfseries, text=black!90] at (0.35, 0.94) {Bus 1 (Main AC)};
+
+% --- Feeders from Bus 1 to Sub-buses (with breaker + transformer) ---
+\foreach \x in {-3.8, 0.0, 3.6} {
+    \draw[wire] (\x, 0.70) -- (\x, 0.08);
+    \node[breaker] at (\x, 0.35) {};
+    \draw[thick, black!80, fill=white] (\x, -0.12) circle (0.20);
+    \draw[thick, black!80] (\x, -0.37) circle (0.20);
+    \draw[wire] (\x, -0.57) -- (\x, -1.05);
+}
+
+% --- Sub-buses ---
+% Bus 2
+\draw[bus] (-5.2, -1.05) -- (-2.4, -1.05);
+\node[anchor=west, font=\scriptsize\bfseries, text=black!90] at (-5.2, -0.84) {Bus 2};
+
+% Bus 3
+\draw[bus] (-1.5, -1.05) -- (1.5, -1.05);
+\node[anchor=west, font=\scriptsize\bfseries, text=black!90] at (-1.5, -0.84) {Bus 3};
+
+% Bus 4
+\draw[bus] (2.2, -1.05) -- (5.0, -1.05);
+\node[anchor=east, font=\scriptsize\bfseries, text=black!90] at (5.0, -0.84) {Bus 4};
+
+% --- Bus 2 Devices: Genset & Motor / Critical load ---
+% Genset
+\draw[wire] (-4.65, -1.05) -- (-4.65, -1.89);
+\node[breaker] at (-4.65, -1.42) {};
+\node[rotmachine, fill=tOrange!15, draw=tOrange!80!black] (genset) at (-4.65, -2.25) {G};
+\node[lbl] at (-4.65, -2.90) {Genset};
+
+% Motor / Critical load
+\draw[wire] (-2.95, -1.05) -- (-2.95, -1.89);
+\node[breaker] at (-2.95, -1.42) {};
+\node[rotmachine, fill=gray!12, draw=black!80] (motor) at (-2.95, -2.25) {M};
+\node[lbl] at (-2.95, -3.02) {Motor /\\Critical load};
+
+% --- Bus 3 Devices: PV Array & Battery (ESS) ---
+% Helper macro-like inline drawing for Converter (~ / =)
+% PV Array
+\draw[wire] (-0.85, -1.05) -- (-0.85, -1.81);
+\node[breaker] at (-0.85, -1.42) {};
+\begin{scope}[shift={(-0.85, -2.12)}]
+    \fill[tGreenBlue!10] (-0.31, -0.31) rectangle (0.31, 0.31);
+    \draw[thick, tGreenBlue!85!black] (-0.31, -0.31) rectangle (0.31, 0.31);
+    \draw[thick, tGreenBlue!85!black] (-0.31, -0.31) -- (0.31, 0.31);
+    \node[font=\tiny\bfseries, text=tGreenBlue!85!black] at (-0.13, 0.13) {$\sim$};
+    \node[font=\tiny\bfseries, text=tGreenBlue!85!black] at (0.14, -0.14) {$=$};
+\end{scope}
+\draw[wire] (-0.85, -2.43) -- (-0.85, -2.84);
+% PV panel parallelogram centered around (-0.85, -3.12)
+\begin{scope}[shift={(-0.85, -3.12)}]
+    \fill[tYellowOrange!20] (-0.42, -0.28) -- (0.28, -0.28) -- (0.42, 0.28) -- (-0.28, 0.28) -- cycle;
+    \draw[thick, tOrange!85!black] (-0.42, -0.28) -- (0.28, -0.28) -- (0.42, 0.28) -- (-0.28, 0.28) -- cycle;
+    % 2x3 grid lines
+    \draw[thin, tOrange!85!black] (-0.35, 0.0) -- (0.35, 0.0);
+    \draw[thin, tOrange!85!black] (-0.187, -0.28) -- (-0.047, 0.28);
+    \draw[thin, tOrange!85!black] (0.047, -0.28) -- (0.187, 0.28);
+\end{scope}
+\node[lbl] at (-0.85, -3.76) {PV array};
+
+% Battery (ESS)
+\draw[wire] (0.85, -1.05) -- (0.85, -1.81);
+\node[breaker] at (0.85, -1.42) {};
+\begin{scope}[shift={(0.85, -2.12)}]
+    \fill[tGreenBlue!10] (-0.31, -0.31) rectangle (0.31, 0.31);
+    \draw[thick, tGreenBlue!85!black] (-0.31, -0.31) rectangle (0.31, 0.31);
+    \draw[thick, tGreenBlue!85!black] (-0.31, -0.31) -- (0.31, 0.31);
+    \node[font=\tiny\bfseries, text=tGreenBlue!85!black] at (-0.13, 0.13) {$\sim$};
+    \node[font=\tiny\bfseries, text=tGreenBlue!85!black] at (0.14, -0.14) {$=$};
+\end{scope}
+\draw[wire] (0.85, -2.43) -- (0.85, -2.74);
+\node[cylinder, shape border rotate=90, aspect=0.28, draw=tGreenBlue!85!black, thick, fill=tGreenBlue!12,
+      minimum height=0.66cm, minimum width=0.76cm, font=\scriptsize\bfseries, text=tGreenBlue!85!black]
+      (ess) at (0.85, -3.14) {ESS};
+\node[lbl] at (0.85, -3.76) {Battery (ESS)};
+
+% --- Bus 4 Devices: Fixed load & EV / Flex. load ---
+% Fixed load
+\draw[-{Triangle[length=2.8mm, width=2.8mm]}, thick, black!80] (2.85, -1.05) -- (2.85, -2.65);
+\node[breaker] at (2.85, -1.42) {};
+\node[lbl] at (2.85, -3.05) {Fixed\\load};
+
+% EV / Flex. load
+\draw[wire] (4.35, -1.05) -- (4.35, -1.81);
+\node[breaker] at (4.35, -1.42) {};
+\begin{scope}[shift={(4.35, -2.12)}]
+    \fill[tGreenBlue!10] (-0.31, -0.31) rectangle (0.31, 0.31);
+    \draw[thick, tGreenBlue!85!black] (-0.31, -0.31) rectangle (0.31, 0.31);
+    \draw[thick, tGreenBlue!85!black] (-0.31, -0.31) -- (0.31, 0.31);
+    \node[font=\tiny\bfseries, text=tGreenBlue!85!black] at (-0.13, 0.13) {$\sim$};
+    \node[font=\tiny\bfseries, text=tGreenBlue!85!black] at (0.14, -0.14) {$=$};
+\end{scope}
+\draw[wire] (4.35, -2.43) -- (4.35, -2.82);
+\node[draw=black!75, fill=gray!10, thick, rounded corners=2pt, minimum width=1.15cm, minimum height=0.60cm,
+      font=\scriptsize, align=center, text=black!90] (ev) at (4.35, -3.12) {EV /\\Flex. load};
+
+% --- Bottom strip inside Microgrid box ---
+% Legend on bottom-left
+\node[breaker, minimum size=0.20cm] (legbrk) at (-5.30, -4.40) {};
+\node[anchor=west, font=\scriptsize, text=black!70] at (-5.12, -4.40) {Breaker};
+
+\draw[thick, black!70, fill=white] (-3.55, -4.34) circle (0.11);
+\draw[thick, black!70] (-3.55, -4.46) circle (0.11);
+\node[anchor=west, font=\scriptsize, text=black!70] at (-3.36, -4.40) {Transformer};
+
+\begin{scope}[shift={(-1.25, -4.40)}]
+    \fill[tGreenBlue!10] (-0.13, -0.13) rectangle (0.13, 0.13);
+    \draw[thick, tGreenBlue!85!black] (-0.13, -0.13) rectangle (0.13, 0.13);
+    \draw[thick, tGreenBlue!85!black] (-0.13, -0.13) -- (0.13, 0.13);
+\end{scope}
+\node[anchor=west, font=\scriptsize, text=black!70] at (-1.04, -4.40) {Converter};
+
+% Microgrid label on bottom-right
+\node[anchor=east, font=\large\bfseries, text=myRed] at (5.45, -4.42) {Microgrid};
+
+\end{tikzpicture}

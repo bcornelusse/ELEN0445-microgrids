@@ -1,4 +1,3 @@
-
 intro_MP.md
 .DS_Store
 *.fls
@@ -10,6 +9,19 @@ intro_MP.md
 *.aux
 *.fdb_latexmk
 *.toc
-.venv
-*.pyc
+*.bbl
+*.bcf
+*.run.xml
+*.blg
+*.idx
+*.ind
+*.ilg
 *.vrb
+.venv
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+*.egg-info/
+
+project_design/

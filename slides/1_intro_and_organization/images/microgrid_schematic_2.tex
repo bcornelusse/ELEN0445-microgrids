@@ -1,0 +1,44 @@
+\begin{tikzpicture}[
+    font=\sffamily,
+    arr/.style={-{Stealth[length=2.4mm]}, very thick, black!85},
+    biarr/.style={{Stealth[length=2.4mm]}-{Stealth[length=2.4mm]}, very thick, black!85}
+]
+
+% Microgrid boundary box on background layer
+\begin{pgfonlayer}{background}
+    \draw[draw=myRed, very thick, rounded corners=4pt, fill=myRed!3]
+        (-2.85, -3.45) rectangle (4.55, 3.45);
+\end{pgfonlayer}
+
+% Microgrid label inside top-right
+\node[anchor=north east, font=\large\bfseries, text=myRed] at (4.32, 3.22) {Microgrid};
+
+% Central summing node (copper plate)
+\node[circle, draw=black!85, fill=white, very thick, minimum size=1.0cm, font=\Large\bfseries] (sum) at (0, 0) {$+$};
+
+% Loads (top)
+\node (loads) at (0, 2.25) {\includegraphics[width=1.05cm]{home.png}};
+\node[above=0.06cm of loads, font=\small\bfseries, text=black!90] {Loads};
+\draw[arr] (sum.north) -- (loads.south);
+
+% Generation devices (bottom)
+\node (gen) at (0, -2.25) {\includegraphics[width=1.05cm]{PV.png}};
+\node[below=0.06cm of gen, font=\small\bfseries, text=black!90] {Generation devices};
+\draw[arr] (gen.north) -- (sum.south);
+
+% Storage systems (right)
+\node (storage) at (3.25, 0) {\includegraphics[width=1.05cm]{battery-bolt.png}};
+\node[below=0.08cm of storage, font=\small\bfseries, align=center, text=black!90] {Storage\\systems};
+\draw[biarr] (sum.east) -- (storage.west);
+
+% POI / PCC (on left boundary)
+\node[draw=myRed, fill=white, very thick, rounded corners=2pt, minimum width=1.15cm, minimum height=0.90cm,
+      align=center, font=\small\bfseries, text=myRed!90!black] (poi) at (-2.85, 0) {POI /\\PCC};
+\draw[biarr] (poi.east) -- (sum.west);
+
+% Public grid (outside, far left)
+\node (grid) at (-5.25, 0) {\includegraphics[width=1.05cm]{utility-pole.png}};
+\node[below=0.08cm of grid, font=\small\bfseries, text=black!90] {Public grid};
+\draw[biarr] (grid.east) -- (poi.west);
+
+\end{tikzpicture}

@@ -1,0 +1,30 @@
+\begin{tikzpicture}[>=Stealth, font=\sffamily]
+  % Streamtube expansion around actuator disk
+  \fill[tGreenBlueLight!15]
+    (-3.2, 0.75) .. controls (-1.2, 0.85) and (-0.4, 1.10) .. (0, 1.15)
+                 .. controls (0.8, 1.25) and (1.8, 1.48) .. (3.2, 1.52)
+    -- (3.2, -1.52)
+                 .. controls (1.8, -1.48) and (0.8, -1.25) .. (0, -1.15)
+                 .. controls (-0.4, -1.10) and (-1.2, -0.85) .. (-3.2, -0.75)
+    -- cycle;
+
+  % Streamtube boundaries
+  \draw[thick, tGreenBlue] (-3.2, 0.75) .. controls (-1.2, 0.85) and (-0.4, 1.10) .. (0, 1.15)
+                                        .. controls (0.8, 1.25) and (1.8, 1.48) .. (3.2, 1.52);
+  \draw[thick, tGreenBlue] (-3.2, -0.75) .. controls (-1.2, -0.85) and (-0.4, -1.10) .. (0, -1.15)
+                                         .. controls (0.8, -1.25) and (1.8, -1.48) .. (3.2, -1.52);
+
+  % Actuator disk (rotor swept area A)
+  \filldraw[fill=tOrange!25, draw=tOrange!90!black, very thick] (0,0) ellipse (0.20 and 1.15);
+  \node[above, font=\scriptsize\bfseries, text=tOrange!90!black] at (0, 1.25) {Rotor Disk ($A = \pi R^2$)};
+
+  % Velocity arrows
+  \draw[->, very thick, tGreenBlue] (-3.0, 0) -- (-1.6, 0) node[midway, above, font=\scriptsize\bfseries]{$v_u$};
+  \draw[->, very thick, tOrange!90!black] (-0.75, 0) -- (0.75, 0);
+  \node[below, font=\scriptsize\bfseries, text=tOrange!90!black] at (0.6, -0.15) {$v_r = \frac{v_u+v_d}{2}$};
+  \draw[->, very thick, tDarkBg!70] (1.65, 0) -- (3.0, 0) node[midway, above, font=\scriptsize\bfseries]{$v_d = \lambda_w v_u$};
+
+  % Upstream & downstream labels
+  \node[below, font=\scriptsize, text=black!75] at (-2.3, -1.05) {Upstream};
+  \node[below, font=\scriptsize, text=black!75] at (2.2, -1.55) {Wake ($v_d < v_u$)};
+\end{tikzpicture}

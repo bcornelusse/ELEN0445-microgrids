@@ -11,225 +11,282 @@
 
 %--------------------------------------
 
+\begin{frame}{Learning Objectives}
+  \begin{block}{By the end of this introduction, you will be able to:}
+    \begin{enumerate}\small
+      \item \textbf{Explain} why decentralized microgrids complement centralized AC grids and how they create economic and reliability value.
+      \item \textbf{Distinguish} energy markets, TSO/DSO ancillary services (FCR, aFRR, mFRR), and Local Energy Communities (LECs).
+      \item \textbf{Identify} the four hierarchical control layers (device, primary, secondary/MPC, tertiary/market) and the copper-plate scope.
+      \item \textbf{Navigate} the three course modules and three progressive assignments.
+    \end{enumerate}
+  \end{block}
+\end{frame}
+
 \section{Introduction}
 
 \begin{frame}{The current power system in ``developed'' countries}
-    \begin{columns}
-        \begin{column}{0.5\textwidth}
-            \textbf{Pros :-)}
-            \begin{itemize}
-                \item Working seamlessly for decades
-                \item Relatively affordable price
-                \item High service level
-            \end{itemize}
-        \end{column}
-        \begin{column}{0.5\textwidth}
-            \textbf{Cons :-(}
-            \begin{itemize}
-              \item Relies heavily on hydrocarbons from extraction, that will inevitably vanish
-              \item Difficulties to (re)develop Nuclear power
-              \item Centralized, long distances, not always good for reliability and efficiency
-              \item Public adoption issues for expansion
-              \item hard to reproduce everywhere
-              \item Difficulties to organize smarter distribution grids
-            \end{itemize}
-        \end{column}
-    \end{columns}
-\end{frame}
+  \begin{columns}[T]
+    \begin{column}{0.46\textwidth}
+      \begin{exampleblock}{Pros}
+        \begin{itemize}\footnotesize
+          \item Working seamlessly for decades
+          \item Relatively affordable price
+          \item High service level
+        \end{itemize}
+      \end{exampleblock}
+    \end{column}
+    \begin{column}{0.51\textwidth}
+      \begin{alertblock}{Cons}
+        \begin{itemize}\footnotesize
+          \item Heavy reliance on finite hydrocarbons
+          \item Difficulties to (re)develop nuclear power
+          \item Centralized, long-distance transport (reliability \& losses)
+          \item Public adoption issues for grid expansion
+          \item Hard to reproduce everywhere
+          \item Difficult to organize smarter distribution grids
+        \end{itemize}
+      \end{alertblock}
+    \end{column}
+  \end{columns}
 
-\begin{frame}
-  \frametitle{}
-  \centering \LARGE
-  Can microgrids solve some of the cons while keeping the pros?
-
+  \vspace{0.15em}
+  \begin{center}
+    \begin{tikzpicture}
+      \node[draw=tGreenBlue, fill=tGreenBlue!10, thick, rounded corners=3pt,
+            text width=0.92\textwidth, align=center, inner sep=4pt, font=\small]
+        {\textbf{\color{tGreenBlue}Central question:} Can microgrids solve some of the cons while keeping the pros?};
+    \end{tikzpicture}
+  \end{center}
 \end{frame}
 
 \begin{frame}{A bit of history: Edison vs. Tesla}
-  \begin{columns}
-    \begin{column}{0.65\textwidth}      
-      \begin{itemize}
-        \item First grids followed Edison’s view, were DC and localized
-        \item Tesla and co. imposed the bulk/centralized view in AC
-        \begin{itemize}
-          \item More adapted to motors
-          \item Easier to raise/decrease voltage level, thus reduce losses
-        \end{itemize}
-        
-        \item Now Edison view can be implemented because technically feasible:
-        \begin{itemize}
-          \item power electronics, energy storage, advanced load control, intelligent control, and communication
-          \item (not necessarily through DC grids, although this could be an option).
-        \end{itemize}
+  \begin{columns}[T]
+    \begin{column}{0.68\textwidth}
+      \begin{itemize}\small
+        \item \textbf{1880s — Edison:} First grids were DC and localized.
+        \item \textbf{20th c. — Tesla \& Westinghouse:} Imposed bulk, centralized AC:
+          \begin{itemize}\footnotesize
+            \item Better adapted to AC induction motors
+            \item Easy voltage transformation, reducing long-distance losses
+          \end{itemize}
+        \item \textbf{Today — Modern microgrids:} Edison's localized vision is now technically feasible thanks to:
+          \begin{itemize}\footnotesize
+            \item Power electronics, energy storage, load control, intelligent control \& communication
+            \item Not necessarily DC-only, though DC/hybrid microgrids are an option
+          \end{itemize}
       \end{itemize}
     \end{column}
-    \begin{column}{0.25\textwidth}
-      \includegraphics[width=\textwidth]{images/empires_of_light.jpg}
-      \href{https://www.c-span.org/video/?178806-1/empires-light-edison-tesla-westinghouse}{Interview of the author}
+    \begin{column}{0.26\textwidth}
+      \centering
+      \includegraphics[height=0.58\textheight]{images/empires_of_light.jpg}\\[0.3em]
+      {\footnotesize\href{https://www.c-span.org/video/?178806-1/empires-light-edison-tesla-westinghouse}{Interview of the author}}
     \end{column}
   \end{columns}
 \end{frame}
 
 \begin{frame}{First definition of a microgrid}
-    A microgrid (MG) is a “complete” but small power system.
+  \begin{block}{Definition}
+    \small A microgrid (MG) is a ``complete'' but small power system: a network of consumption, generation, and storage devices that can be optimized jointly to satisfy specific goals.
+  \end{block}
 
-It is a network of consumer, generation and storage devices that can be optimized jointly to satisfy goals(*).
-
-\begin{itemize}
-  \item it can connect (be tied) to or disconnect (be islanded) from the main grid
-\end{itemize}
-
-It makes more sense when those devices are within clearly defined electrical boundaries.
-
-It is on the “customer side”, although it can be operated by a third party.
-
-*We will see later on what are the goals, or functions of a microgrid
+  \vspace{0.5em}
+  \begin{center}
+  \resizebox{\textwidth}{!}{%
+  \begin{tikzpicture}[
+    card/.style={thick, rounded corners=4pt, text width=4.05cm, minimum height=2.55cm,
+                 align=left, inner sep=7pt, font=\footnotesize, anchor=north west}
+  ]
+    \node[card, draw=tGreenBlue, fill=tGreenBlue!8] at (0, 0) {%
+      {\small\textbf{\color{tGreenBlue}Grid-tied $\leftrightarrow$ Islanded}}\\[0.35em]
+      Can connect to or disconnect from the main distribution grid via a controllable PCC.%
+    };
+    \node[card, draw=tOrange, fill=tOrange!8] at (4.55, 0) {%
+      {\small\textbf{\color{tOrange!90!black}Electrical Boundaries}}\\[0.35em]
+      Operates within clearly defined electrical boundaries, on the customer side (even if 3rd-party operated).%
+    };
+    \node[card, draw=myRed, fill=myRed!8] at (9.10, 0) {%
+      {\small\textbf{\color{myRed}Joint Optimization}}\\[0.35em]
+      Coordinates DERs, storage, and flexible loads to meet reliability and economic goals.%
+    };
+  \end{tikzpicture}%
+  }
+  \end{center}
 \end{frame}
 
 \begin{frame}{Components of a microgrid}
-    \begin{columns}
-        \begin{column}{0.6\textwidth}
-            \begin{itemize}
-                \item People
-                \item Consumption devices
-                \item Generation devices
-                \item Storage devices
-                \item Inverters
-                \item A network
-                \item Sensors and actuators
-            \end{itemize}
-        \end{column}
-        \begin{column}{0.4\textwidth}
-            %             \centering \textit{(Schematic Example)}
-        \end{column}
-    \end{columns}
-\end{frame}
-
-\begin{frame} {Schematic example}
-  \centering
-  \includegraphics[width=0.7\textwidth]{images/microgrid_schematic_1.png} \\
-  Source image taken from \href{https://www.typhoon-hil.com/}{Typhoon HIL website}
-\end{frame}
-
-\begin{frame}{``Copper plate'' assumption}
-    In this course, unless stated otherwise, we (almost) neglect the network connecting the components of the microgrid.
-
-This means mainly that we neglect losses, and other electrical phenomena that can be caused by the impedance of the cables connecting the devices.
-
-Why?
-
-\begin{itemize}
-  \item Because network modeling is the topic of other courses (ELEC0447, ELEC0448).
-  \item Because we will focus on other aspects not covered in these courses: MPPT, forecasting, operational planning, sizing.
-\end{itemize}
-\end{frame}
-
-\begin{frame} {Schematically}
-  \centering
-  \includegraphics[width=0.8\textwidth]{images/microgrid_schematic_2.png}
-\end{frame}
-
-\begin{frame}{Main goals of a microgrid}
-
-\begin{itemize}
-  \item Satisfy the demand with maximum reliability and power quality
-  \item Maximize the renewable energy harvested locally
-  \item Minimize the total cost of electricity: local electricity may be cheaper than from the grid, at least periodically
-  \item Help the public grid
-  \item Local jobs, energy belongs to the people
-  \item May increase security of supply, through (long-term) storage
-\end{itemize}  
-\end{frame}
-
-\begin{frame}{Why building/studying microgrids?}
-
-The
-\begin{itemize}
-  \item development of distributed generation,
-  \item decreasing costs of storage means,
-  \item evolution of communication and sensing technologies
-\end{itemize}
-open new options to the conventional distribution of electric energy and new possibilities for integrating distributed generation smoothly in constantly evolving energy and ancillary services markets (defined on the next slides).
-\end{frame}
-
-\begin{frame}[allowframebreaks]{Energy markets}
   \begin{columns}
     \begin{column}{0.45\textwidth}
-      \begin{itemize}
-        \item Energy markets organize the sales and purchases of the electricity commodity
-        \item They are organized by time frame (futures, day-ahead, intra-day)
-        \item By actively participating in the market, you can obtain the electricity at the price you are willing to pay or sell only if profitable.
-      \end{itemize}    
-    \end{column}    
-    \begin{column}{0.53\textwidth}
-        \includegraphics[width=\textwidth]{images/DAM.png}
+      \begin{itemize}\small
+        \item People (prosumers, operators)
+        \item Consumption devices (fixed \& flexible loads)
+        \item Generation devices (PV, wind, gensets)
+        \item Storage devices (batteries, thermal, H$_2$)
+        \item Power electronic converters (inverters, DC--DC)
+        \item Local AC/DC network \& PCC switch
+        \item Sensors, actuators \& SCADA / protocols (Modbus, SunSpec, IEC 61850)
+      \end{itemize}
     \end{column}
-
+    \begin{column}{0.57\textwidth}
+      \centering
+      \resizebox{\textwidth}{!}{\input{images/microgrid_schematic_1.tex}}
+    \end{column}
   \end{columns}
-  
-  \begin{itemize}
-    \item Examples of market operators: Epex-Spot, NPS, ...
-    \item Market operators, retailers and producers should not be confused with System operators (SOs):
-    \begin{itemize}
-      \item E.g. ELIA is the Belgian Transmission System Operator (TSO)
-      \item E.g. Resa and ORES are Distribution System Operators (DSOs) in the Walloon region
-    \end{itemize} 
-    \item Microgrids are most of the time too small to access the market. They’ll have to go through a “third party”, i.e. a retailer + balance responsible party (BRP)
-  \end{itemize}
+\end{frame}
+
+%\begin{frame}{Schematic example}
+%  \centering
+%  \resizebox{!}{0.74\textheight}{\input{images/microgrid_schematic_1.tex}}
+%\end{frame}
+
+\begin{frame}{``Copper plate'' assumption}
+  \begin{columns}[c]
+    \begin{column}{0.46\textwidth}
+      \small
+      In this course, unless stated otherwise, we (almost) neglect the network connecting the microgrid components—ignoring cable impedance, line losses, and power flow constraints.
+
+      \vspace{0.6em}
+      \textbf{Why?}
+      \begin{itemize}\small
+        \item Network modeling is covered in other courses (\textbf{ELEC0447}, \textbf{ELEC0449}).
+        \item We focus on complementary topics: MPPT, control, forecasting, operational planning, and sizing.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.52\textwidth}
+      \centering
+      \resizebox{\textwidth}{!}{\input{images/microgrid_schematic_2.tex}}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Drivers \& main goals of a microgrid}
+  \begin{columns}[T]
+    \begin{column}{0.45\textwidth}
+      \begin{alertblock}{Why now? (Key Drivers)}
+        \begin{itemize}\small
+          \item \textbf{Cost decline} of solar PV and battery storage
+          \item \textbf{Electrification} of mobility (EVs) and heating (heat pumps)
+          \item \textbf{Smart enabling tech:} power electronics, sensing, optimization \& AI
+        \end{itemize}
+        \vspace{0.15em}
+        \footnotesize\textit{$\Rightarrow$ Enables decentralized resources to participate in energy and ancillary services markets.}
+      \end{alertblock}
+    \end{column}
+    \begin{column}{0.51\textwidth}
+      \begin{block}{Main Goals}
+        \begin{itemize}\footnotesize
+          \item Satisfy demand with high reliability and power quality
+          \item Maximize local renewable energy harvesting
+          \item Minimize total electricity cost vs.\ grid tariffs
+          \item Support the public grid
+          \item Increase security of supply via (long-term) storage
+          \item Create local jobs and community energy ownership
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Energy markets \& key actors}
+  \begin{columns}[c]
+    \begin{column}{0.48\textwidth}
+      \begin{itemize}\small
+        \item Organize electricity commodity trading across time frames: futures, day-ahead, intra-day (moving to 15-min MTUs).
+        \item Active participation allows buying and selling at the \textbf{Market Clearing Price}.
+        \item Microgrids are usually too small for direct wholesale access; they participate via an intermediary.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \centering
+      \includegraphics[width=0.99\textwidth]{images/DAM.png}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.05em}
+  \begin{center}
+  \resizebox{\textwidth}{!}{%
+  \begin{tikzpicture}[
+    actor/.style={thick, rounded corners=3pt, text width=4.2cm, minimum height=0.95cm,
+                  align=center, inner sep=4pt, font=\scriptsize, anchor=west}
+  ]
+    \node[actor, draw=tGreenBlue, fill=tGreenBlue!10] at (0, 0) {%
+      \textbf{\color{tGreenBlue}Market Operators (SDAC/SIDC)}\\[0.15em]
+      EPEX SPOT, Nord Pool, \dots%
+    };
+    \node[actor, draw=tOrange, fill=tOrange!10] at (4.6, 0) {%
+      \textbf{\color{tOrange!90!black}Market Intermediaries}\\[0.15em]
+      Retailers, Aggregators, BRPs%
+    };
+    \node[actor, draw=tDarkBg!70, fill=gray!12] at (9.2, 0) {%
+      \textbf{System Operators ($\neq$ Markets)}\\[0.15em]
+      TSO: Elia (BE) $\cdot$ DSOs: RESA, ORES%
+    };
+  \end{tikzpicture}%
+  }
+  \end{center}
 \end{frame}
 
 \begin{frame}{Ancillary services markets}
-Ancillary services are offered by entities that have the ability to modulate their generation or consumption, within prespecified boundaries and time frame, to help the system:
-\begin{itemize}
-  \item for balancing generation and demand
-  \item for relieving congestion
-  \item for voltage support
-\end{itemize}
-Ancillary services markets are organized by the TSO (e.g. ELIA in Belgium) for balancing services, and also by the DSO for local services (this is still a topic of active discussion)
+  \small
+  Ancillary services are offered by entities able to modulate generation or consumption within specified power bounds and response times:
+
+  \vspace{0.15em}
+  \begin{center}
+  \resizebox{0.86\textwidth}{!}{%
+  \begin{tikzpicture}[
+    >=Stealth,
+    rbox/.style={thick, rounded corners=3pt, text width=3.55cm, minimum height=1.00cm,
+                 align=center, inner sep=4pt, font=\footnotesize}
+  ]
+    \node[font=\small\bfseries, text=black!85] at (6.0, 0.82) {Frequency Balancing Reserves (TSO / Elia)};
+    \node[rbox, draw=myRed, fill=myRed!12]           (fcr)  at (1.8, 0.0) {\textbf{\color{myRed}FCR} ($\le \SI{30}{s}$)\\[0.10em]{\scriptsize Frequency Containment}};
+    \node[rbox, draw=tOrange, fill=tOrange!14]       (afrr) at (6.0, 0.0) {\textbf{\color{tOrange!90!black}aFRR} ($\sim \SI{5}{min}$)\\[0.10em]{\scriptsize Automatic Restoration}};
+    \node[rbox, draw=tGreenBlue, fill=tGreenBlue!12] (mfrr) at (10.2, 0.0) {\textbf{\color{tGreenBlue}mFRR} ($\sim \SI{15}{min}$)\\[0.10em]{\scriptsize Manual Restoration}};
+    \draw[->, thick, black!60] (fcr.east) -- (afrr.west);
+    \draw[->, thick, black!60] (afrr.east) -- (mfrr.west);
+    \draw[->, thick, black!50] (0.0, -0.75) -- (12.0, -0.75) node[midway, below, font=\scriptsize, text=black!70] {Response \& activation timescale (fast $\longrightarrow$ minutes)};
+  \end{tikzpicture}%
+  }
+  \end{center}
+
+  \vspace{0.10em}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Congestion \& Local Flexibility (DSOs)}
+        \footnotesize Peak shaving and local flexibility platforms.
+      \end{block}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Voltage Support (PCC)}
+        \footnotesize Reactive power ($Q$) modulation and active power curtailment.
+      \end{block}
+    \end{column}
+  \end{columns}
 \end{frame}
 
-
-\begin{frame}{A (grid-tied) microgrid offers many value creation mechanisms}
-\begin{center}
-  
-  \begin{tabularx}{\textwidth}{lXl}
+\begin{frame}{Value creation: microgrid owner vs.\ public grid}
+  \begin{center}
+  \small
+  \begin{tabularx}{\textwidth}{l X c c}
     \toprule
-    Function & Description & BSS\footnote{Battery Storage System.} \\
+    \textbf{Mechanism} & \textbf{Description} & \textbf{Beneficiary} & \textbf{ESS$^*$} \\
     \midrule
-    Energy markets & Decide on the price you are willing to pay/sell & + \\
-    Ancillary services & Sell services to the grid & ++ \\
-    Peak reduction & Through local and community optimization & ++ \\
-    UPS functionality & Operate in islanded mode & +++ \\
-    Efficiency & Through optimized load and generation management & \\
-    Community & Exchange energy locally at a preferred tariff & + \\
+    Energy arbitrage & Buy/sell across import and export prices & Owner & $+$ \\
+    Peak shaving & Reduce peak tariffs; momentary PCC limits & Owner \& DSO & $++$ \\
+    Frequency support & Provide FCR / aFRR / mFRR reserves & Owner \& TSO & $++$ \\
+    Voltage, PF \& phase & Inverter $Q$ flexibility and storage DC buffer & DSO & $+$ \\
+    UPS / resilience & Power critical loads reliably during outages & Owner & $+++$ \\
+    Efficiency \& LEC & Optimal dispatch; energy sharing in a LEC & Owner / LEC & $+$ \\
     \bottomrule
   \end{tabularx}
-\end{center}
-
+  \end{center}
+  \vspace{0.2em}
+  {\footnotesize $^*$ESS (Energy Storage System, e.g., battery): $+$ helpful, $++$ important, $+++$ essential.}
 \end{frame}
-
-\begin{frame}{Advantages for the public grid}
-\begin{center}
-  
-  \begin{tabularx}{\textwidth}{Xl}
-    \toprule
-    Function & Description \\
-    \midrule
-    Peak reduction / flow management & Momentarily set constraints to the microgrid \\
-    Voltage support & Reactive power flexibility of battery storage and PV \\
-    Phase balancing & Using storage DC buffer \\
-    Power factor correction & Flexibility of inverters \\
-    Frequency support & Primary or secondary reserve \\
-    \bottomrule
-    \end{tabularx}
-\end{center}
-
-\end{frame}
-
-
 
 \section{Special Cases}
+
 \begin{frame}{Off-grid microgrids}
-\begin{columns}
+  \begin{columns}
     \begin{column}{0.48\textwidth}
       Off-grid microgrids are a special case of microgrid.
 
@@ -237,132 +294,204 @@ Ancillary services markets are organized by the TSO (e.g. ELIA in Belgium) for b
       \begin{itemize}
         \item the public grid does not exist or cannot reach the location of the microgrid
         \item the public grid exists but is unreliable
-      \end{itemize}    
-    \end{column}    
-    \begin{column}{0.5\textwidth}
-        \includegraphics[width=\textwidth]{images/beirut.png}
+      \end{itemize}
     \end{column}
-
+    \begin{column}{0.5\textwidth}
+      \includegraphics[width=\textwidth]{images/beirut.png}
+    \end{column}
   \end{columns}
 \end{frame}
 
-\begin{frame}{Local Energy Communities}
-\begin{columns}
+\begin{frame}{Local Energy Communities (LECs) \& Regulation}
+  \begin{columns}[c]
     \begin{column}{0.55\textwidth}
-      \begin{itemize}
-        \item \alert{Single-user microgrid}: loads, generation, storage, a network, a connection to the grid (the definition of a micro-grid we have seen so far) Note: legal, e.g. your house with PV and storage.
-        \item \alert{Community microgrid}: a group of single-user microgrids + a microgrid operator. Note: legal or not depending on the region you live in and the particular situation.
+      \begin{itemize}\footnotesize
+        \item \alert{Single-user microgrid}: behind-the-meter PV + storage + loads (e.g., residential prosumer). In Belgium, the end of net-metering (\emph{compteur qui tourne à l'envers}) and capacity tariffs incentivize self-consumption.
+        \item \alert{Local Energy Community (LEC)}: Enabled under the EU Clean Energy Package (RED II/III, IEMD) and Walloon decrees on energy sharing (CER / CEC) — peers share locally generated electricity over the public distribution grid via a DSO metering contract.
       \end{itemize}
-    \end{column}    
-    \begin{column}{0.4\textwidth}
-        \includegraphics[width=\textwidth]{images/LEC.png}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \centering
+      \includegraphics[width=\textwidth]{images/LEC.png}
     \end{column}
   \end{columns}
-  Forming a local community allows reaching a critical size, but opens up other issues (regulatory, organizational, of fairness, etc.)  
-
+  \vspace{0.2em}
+  {\footnotesize Forming a local community unlocks critical scale, while raising organizational, cost-allocation, and fairness challenges.}
 \end{frame}
 
 \begin{frame}{The MeryGrid project}
-  
   \begin{center}
-    \includegraphics[width=0.7\textwidth]{images/merygrid.png}
+    \includegraphics[width=0.60\textwidth]{images/merygrid.png}
   \end{center}
-  
-  \small \textit{Cornélusse, B., Ernst, D., Warichet, L., \& Legros, W. (2017). Efficient management of a connected microgrid in Belgium. In Proceedings of the 24th International Conference on Electricity Distribution, Glasgow, 12-15 June 2017. Available \href{https://orbi.uliege.be/handle/2268/211726}{here}.}
+  \vspace{0.1em}
+  {\footnotesize \textit{Cornélusse, B., Ernst, D., Warichet, L., \& Legros, W. (2017). Efficient management of a connected microgrid in Belgium. In Proceedings of the 24th International Conference on Electricity Distribution, Glasgow, 12--15 June 2017. Available \href{https://orbi.uliege.be/handle/2268/211726}{here}.}}
 \end{frame}
-
-
 
 \section{Microgrid Controllers}
-\begin{frame}{Microgrid controllers}
-  A microgrid controller is a software that is sensing the microgrid (currents, voltages, frequency, etc.) and taking control actions so as to operate safely, reliably and optimally the microgrid.
 
-  In practice, a microgrid is run by multiple controllers, because there are several levels of control, which differ by their spatial and temporal scopes.
+\begin{frame}{Microgrid controllers: hierarchical architecture}
+  \small
+  A microgrid controller senses ($I, V, f, \text{SoC}$) and coordinates actions across spatial and temporal scales—introduced here conceptually, then developed in \textbf{Module 2} (hardware/RT) and \textbf{Module 3} (optimization).
 
-  Next to technological advances in production, consumption and storage, controllers are key elements for advanced microgrids.
+  \vspace{0.35em}
+  \begin{center}
+  \resizebox{0.97\textwidth}{!}{%
+  \begin{tikzpicture}[
+    >=Stealth,
+    lvl/.style={thick, rounded corners=3pt, minimum width=12.4cm,
+                minimum height=0.92cm, inner sep=4pt, anchor=west},
+    tag/.style={rounded corners=2pt, inner xsep=4pt, inner ysep=2pt,
+                font=\tiny\bfseries, anchor=east}
+  ]
+    % Timescale axis on left
+    \draw[->, very thick, tGreenBlue] (-0.55, 0.1) -- (-0.55, 4.35);
+    \node[font=\scriptsize\bfseries, text=black!70, anchor=east] at (-0.70, 0.35) {Fast};
+    \node[font=\scriptsize\bfseries, text=black!70, anchor=east, rotate=90] at (-0.90, 2.75) {Timescale};
+    \node[font=\scriptsize\bfseries, text=black!70, anchor=east] at (-0.70, 4.15) {Slow};
+
+    % Level 1 (bottom)
+    \node[lvl, draw=myRed, fill=myRed!10] (l1) at (0, 0.5) {};
+    \node[anchor=west, font=\small\bfseries, text=myRed] at (0.25, 0.5) {1. Device-Level Control};
+    \node[anchor=west, font=\scriptsize, text=black!70] at (4.45, 0.5) {$\mu\text{s} - \text{ms}$};
+    \node[anchor=west, font=\footnotesize, text=black!90] at (5.80, 0.5) {DC--DC/MPPT, VSC loops, GFL};
+    \node[tag, draw=tOrange!90!black, fill=tOrange!18, text=tOrange!90!black] at (12.22, 0.5) {$\Rightarrow$ Module 2};
+
+    % Level 2
+    \node[lvl, draw=tOrange, fill=tOrange!12] (l2) at (0, 1.65) {};
+    \node[anchor=west, font=\small\bfseries, text=tOrange!90!black] at (0.25, 1.65) {2. Local Area Control};
+    \node[anchor=west, font=\scriptsize, text=black!70] at (4.45, 1.65) {$\text{ms} - \text{s}$};
+    \node[anchor=west, font=\footnotesize, text=black!90] at (5.80, 1.65) {GFM droop, islanding, Synchrocheck};
+    \node[tag, draw=tOrange!90!black, fill=tOrange!18, text=tOrange!90!black] at (12.22, 1.65) {$\Rightarrow$ Module 2};
+
+    % Level 3
+    \node[lvl, draw=tGreenBlue, fill=tGreenBlue!10] (l3) at (0, 2.8) {};
+    \node[anchor=west, font=\small\bfseries, text=tGreenBlue] at (0.25, 2.8) {3. Supervisory Control};
+    \node[anchor=west, font=\scriptsize, text=black!70] at (4.45, 2.8) {$\text{s} - \text{hours}$};
+    \node[anchor=west, font=\footnotesize, text=black!90] at (5.80, 2.8) {RT dispatch, forecasting, MPC};
+    \node[tag, draw=tYellowOrange!85!black, fill=tYellowOrange!22, text=tYellowOrange!70!black] at (12.22, 2.8) {$\Rightarrow$ Module 3};
+
+    % Level 4 (top)
+    \node[lvl, draw=tDarkBg!70, fill=gray!12] (l4) at (0, 3.95) {};
+    \node[anchor=west, font=\small\bfseries, text=tDarkBg] at (0.25, 3.95) {4. Public Grid \& Planning};
+    \node[anchor=west, font=\scriptsize, text=black!70] at (4.45, 3.95) {$\text{min} - \text{years}$};
+    \node[anchor=west, font=\footnotesize, text=black!90] at (5.80, 3.95) {Markets, ancillary services, sizing};
+    \node[tag, draw=tYellowOrange!85!black, fill=tYellowOrange!22, text=tYellowOrange!70!black] at (12.22, 3.95) {$\Rightarrow$ Module 3};
+  \end{tikzpicture}%
+  }
+  \end{center}
 \end{frame}
 
-\begin{frame}{Control levels}
-  
-\begin{tabularx}{\textwidth}{llX} \toprule
-Level & Function & Examples \\
-\midrule
-1 & Device level control & BSS control, reactive control, MPPT \\
-2 & Local area control & Frequency regulation, fast load shedding \\
-3 & Supervisory control & Forecasting, operational planning \\
-4 & Public Grid interaction & Ancillary services, energy markets \\ \bottomrule
-\end{tabularx}
-  
-\end{frame}
+\begin{frame}{Key functions of microgrid controllers}
+  \vspace{-0.3em}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \begin{block}{1. Primary Stability (ms) {\scriptsize\normalfont\itshape $\Rightarrow$ Mod.\ 2}}
+        \begin{itemize}\footnotesize\setlength{\itemsep}{1pt}
+          \item \textbf{Frequency:} Balance generation \& load $\Rightarrow$ maintain $f$ via droop control.
+          \item \textbf{Voltage:} Regulate bus voltage (AC $V$ or DC $V_{\mathrm{dc}}$) across parallel converters.
+        \end{itemize}
+      \end{block}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{block}{2. Mode Transitions {\scriptsize\normalfont\itshape $\Rightarrow$ Mod.\ 2}}
+        \begin{itemize}\footnotesize\setlength{\itemsep}{1pt}
+          \item \textbf{Grid-tied $\to$ Islanded:} \emph{Intentional} or \emph{unintentional} (anti-islanding + UPS).
+          \item \textbf{Islanded $\to$ Grid-tied:} Resynchronize ($V, f, \theta$) and reconnect via Synchrocheck.
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
 
-\begin{frame}[allowframebreaks]{Some functions of microgrid controllers}
-Frequency control
-\begin{itemize}
-  \item balance generation and load => maintain frequency
-  \item fast real-time, milli seconds
-  \item Some predefined primary sources respond to frequency deviation (droop control)
-\end{itemize}
-Voltage control
-\begin{itemize}
-  \item Regulation of voltage at PCC within a specified range (magnitude and phase)
-  \item fast real-time, milli seconds
-  \item Some predefined primary sources respond to voltage deviation (droop control)
-\end{itemize}
-Grid connected to islanded transition : intentional or unintentional
-\begin{itemize}
-  \item Islanded means MG keeps operating but is disconnected from main grid
-  \item intentional means controller can prepare (e.g. start a genset, reduce current through PCC, etc.)
-  \item unintentional means in reaction to a large disturbance, either internal or external to the MG
-\end{itemize}
-Islanded to grid-connected transition
-\begin{itemize}
-  \item MG resynchronizes and reconnects to the distribution system
-\end{itemize}
-Energy management: grid connected
-\begin{itemize}
-  \item Cf. all advantages offered by MG on previous slide
-\end{itemize}
-Energy management: islanded
-\begin{itemize}
-  \item “Economy mode” to power critical loads as long as possible
-\end{itemize}
-Microgrid protection
-\begin{itemize}
-  \item Configuration of protections of devices depending on operating conditions (e.g. islanded or not, a genset is up and running or not, etc.)
-\end{itemize}
-Microgrid black start
-\begin{itemize}
-  \item Restore islanded operation after complete shutdown
-\end{itemize}
+  \vspace{0.15em}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \begin{block}{3. Energy Management (EMS) {\scriptsize\normalfont\itshape $\Rightarrow$ Mod.\ 3}}
+        \begin{itemize}\footnotesize\setlength{\itemsep}{1pt}
+          \item \textbf{Grid-tied:} Arbitrage, peak shaving, self-consumption, and grid services.
+          \item \textbf{Islanded:} ``Economy mode'' to power critical loads as long as possible.
+        \end{itemize}
+      \end{block}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{alertblock}{4. Protection \& Black Start {\scriptsize\normalfont\itshape $\Rightarrow$ Mod.\ 2}}
+        \begin{itemize}\footnotesize\setlength{\itemsep}{1pt}
+          \item \textbf{Adaptive protection:} Adapt thresholds to islanded vs.\ grid-tied fault levels.
+          \item \textbf{Black start:} Restore islanded operation cleanly after shutdown.
+        \end{itemize}
+      \end{alertblock}
+    \end{column}
+  \end{columns}
 \end{frame}
-
 
 \section{Organization}
-\begin{frame}{Content of the course and evaluation}
-\begin{itemize}
-  \item Review microgrid components, technology and trends
-  \item The main focus will be on design and optimal control of a microgrid
-  \begin{itemize}
-    \item Formulation of the associated control, optimization and machine learning problems
-    \item With an introduction to the required mathematical background
-    \item Detailed models of some components  
-  \end{itemize}
-  \item Evaluation:
-  \begin{itemize}
-    \item Maximum 5 mandatory assignments to practice all these concepts
-    \item Small reports and oral presentations.
-  \end{itemize}
-\end{itemize}
+
+\begin{frame}{Course roadmap \& continuous evaluation}
+  \begin{center}
+  \resizebox{\textwidth}{!}{%
+  \begin{tikzpicture}[
+    >=Stealth,
+    mod/.style={thick, rounded corners=4pt, text width=3.92cm, minimum height=2.25cm,
+                align=left, inner sep=6pt, font=\scriptsize, anchor=north west}
+  ]
+    % Top band: 3 Modules
+    \node[mod, draw=tGreenBlue, fill=tGreenBlue!10] (m1) at (0, 0) {%
+      {\small\textbf{\color{tGreenBlue}Module 1: Foundations}}\\[0.20em]
+      Intro, AC/DC/Hybrid architectures, PE \& control overview, DER sources \& storage; Lab B37.%
+    };
+    \node[mod, draw=tOrange, fill=tOrange!10] (m2) at (4.45, 0) {%
+      {\small\textbf{\color{tOrange!90!black}Module 2: PE \& RT Control}}\\[0.20em]
+      DC--DC, chargers, rectifiers, VSC (GFL/GFM), droop, islanding \& reconnection.%
+    };
+    \node[mod, draw=tYellowOrange!85!black, fill=tYellowOrange!12] (m3) at (8.90, 0) {%
+      {\small\textbf{\color{tYellowOrange!70!black}Module 3: Opt.\ \& Sizing}}\\[0.20em]
+      Real-time optimization, forecasting, operational planning / MPC, sizing capstone.%
+    };
+    \draw[->, very thick, black!55] (4.16, -1.12) -- (4.43, -1.12);
+    \draw[->, very thick, black!55] (8.61, -1.12) -- (8.88, -1.12);
+
+    % Bottom band: Grading bar (total width 13.06 cm -> A1=2.61, A2=5.23, A3=5.22)
+    \node[anchor=west, font=\small\bfseries, text=black!85] at (0, -2.65) {Continuous Evaluation (3 Assignments — 1 per Module)};
+
+    \filldraw[fill=tGreenBlue!22, draw=tGreenBlue, thick] (0, -3.45) rectangle (2.61, -2.93)
+      node[midway, font=\scriptsize\bfseries, text=tGreenBlue] {A1: 20\%};
+    \filldraw[fill=tOrange!25, draw=tOrange, thick] (2.61, -3.45) rectangle (7.84, -2.93)
+      node[midway, font=\scriptsize\bfseries, text=tOrange!85!black] {A2: 40\%};
+    \filldraw[fill=tYellowOrange!28, draw=tYellowOrange!85!black, thick] (7.84, -3.45) rectangle (13.06, -2.93)
+      node[midway, font=\scriptsize\bfseries, text=tYellowOrange!70!black] {A3: 40\%};
+
+    % Legend under grading bar
+    \node[anchor=north west, font=\scriptsize, text width=12.8cm] at (0, -3.58) {%
+      \textbf{\color{tGreenBlue}A1 (20\% — Mod.\ 1):} Lab B37 microgrid discovery \& architecture report\\[0.18em]
+      \textbf{\color{tOrange!90!black}A2 (40\% — Mod.\ 2):} Power electronics \& real-time microgrid control project\\[0.18em]
+      \textbf{\color{tYellowOrange!70!black}A3 (40\% — Mod.\ 3):} Forecasting, operational planning \& sizing (report + oral defense)%
+    };
+  \end{tikzpicture}%
+  }
+  \end{center}
 \end{frame}
 
-\begin{frame}{Important topics that are not covered in the course}
-\begin{itemize}
-  \item Detailed technical models and controllers of components (e.g. inverters):
-  \begin{itemize}
-    \item For energy storage, see CHIM0664-1 “Electrochemical energy conversion and storage” by Nathalie Job.
-    \item For power electronics related topics, see ELEC0055-1 “Element of power Electronics”, by Fabrice Frebel
-  \end{itemize}
-  \item Organization of energy markets: ELEC0018-1 “Energy Markets” by Damien Ernst
-  \item Protection devices and protection schemes
-\end{itemize}
+\begin{frame}{Complementary courses \& out-of-scope topics}
+  \begin{center}
+  \small
+  \begin{tabularx}{\textwidth}{l X}
+    \toprule
+    \textbf{Out-of-scope topic} & \textbf{Complementary ULiège course} \\
+    \midrule
+    Electrochemistry \& cell materials & \textbf{CHIM0664-1} ``Electrochemical energy conversion and storage'' (N.~Job) \\
+    Semiconductor switching physics & \textbf{ELEC0055-1} ``Elements of Power Electronics'' (F.~Frebel) \\
+    Wholesale market design & \textbf{ELEC0018-1} ``Energy Markets'' (D.~Ernst) \\
+    Relay coordination \& protection & \textbf{ELEC0447 / ELEC0449} ``Power Systems'' {\footnotesize(PCC/island principles in Mod.~1)} \\
+    \bottomrule
+  \end{tabularx}
+  \end{center}
+\end{frame}
+
+\begin{frame}{Key Takeaways}
+  \begin{block}{Core Concepts of ELEN0445}
+    \begin{itemize}\small
+      \item Microgrids integrate DERs, storage, and flexible loads behind a controllable PCC, operating either \textbf{grid-tied} or \textbf{islanded}.
+      \item Under the \textbf{copper-plate assumption}, we focus on power conversion interfaces, control hierarchies, forecasting, scheduling, and investment sizing.
+      \item Value stems from tariff arbitrage, self-consumption, peak shaving, ancillary services (FCR/aFRR/mFRR), resilience (UPS), and local energy sharing.
+    \end{itemize}
+  \end{block}
 \end{frame}

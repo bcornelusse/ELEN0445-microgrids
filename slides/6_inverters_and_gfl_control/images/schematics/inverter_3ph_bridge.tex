@@ -1,0 +1,30 @@
+\begin{circuitikz}[scale=0.66, transform shape, american]
+  % DC bus
+  \draw (0,0) to[V, l=$V_{\mathrm{dc}}$] (0,4.8);
+  \draw (0,4.8) -- (5.8,4.8);
+  \draw (0,0) -- (5.8,0);
+  \draw (1.0,4.8) to[C, l=$C_{\mathrm{dc}}$, color=tOrange] (1.0,0);
+
+  % Phase A
+  \draw (2.2,4.8) -- ++(0,-0.6) node[npn, bodydiode, anchor=C, name=q1]{} node[left]{\scriptsize $Q_1$};
+  \draw (q1.E) -- (2.2,2.4) coordinate(A);
+  \draw (A) -- ++(0,-0.6) node[npn, bodydiode, anchor=C, name=q4]{} node[left]{\scriptsize $Q_4$};
+  \draw (q4.E) -- (2.2,0);
+
+  % Phase B
+  \draw (4.0,4.8) -- ++(0,-0.6) node[npn, bodydiode, anchor=C, name=q3]{} node[left]{\scriptsize $Q_3$};
+  \draw (q3.E) -- (4.0,2.4) coordinate(B);
+  \draw (B) -- ++(0,-0.6) node[npn, bodydiode, anchor=C, name=q6]{} node[left]{\scriptsize $Q_6$};
+  \draw (q6.E) -- (4.0,0);
+
+  % Phase C
+  \draw (5.8,4.8) -- ++(0,-0.6) node[npn, bodydiode, anchor=C, name=q5]{} node[left]{\scriptsize $Q_5$};
+  \draw (q5.E) -- (5.8,2.4) coordinate(C);
+  \draw (C) -- ++(0,-0.6) node[npn, bodydiode, anchor=C, name=q2]{} node[left]{\scriptsize $Q_2$};
+  \draw (q2.E) -- (5.8,0);
+
+  % AC output lines (shifted slightly vertically for clean crossings)
+  \draw (A) -- (2.2,2.75) to[short, -o] (7.2,2.75) node[right]{\small $a$};
+  \draw (B) to[short, -o] (7.2,2.4) node[right]{\small $b$};
+  \draw (C) -- (5.8,2.05) to[short, -o] (7.2,2.05) node[right]{\small $c$};
+\end{circuitikz}

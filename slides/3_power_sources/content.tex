@@ -1,0 +1,510 @@
+%--------------------------------------
+% Title frame
+\titleframe
+
+%--------------------------------------
+% Overview
+\begin{frame}{Overview}
+  \setbeamertemplate{section in toc}[sections numbered]
+  \tableofcontents
+\end{frame}
+
+%--------------------------------------
+\begin{frame}{Learning Objectives}
+  \begin{block}{By the end of this lecture, you will be able to:}
+    \begin{enumerate}\small\setlength{\itemsep}{3pt}
+      \item \textbf{Derive} wind power harvesting ($P_w = \frac{1}{2}\rho A v^3$, Betz limit $16/27$), $C_p(\lambda,\beta)$ tracking, and generator/converter topologies (Types 1, 3, 4).
+      \item \textbf{Model} PV cells via the 5-parameter single-diode circuit, irradiance/temperature effects, partial shading bypass diodes, and array architectures.
+      \item \textbf{Explain} at a high level why PV and wind require active maximum power tracking (MPPT $\Rightarrow$ Module 2) and curtailment in islanded mode.
+      \item \textbf{Characterize} dispatchable DERs (PEMFC/SOFC, microturbines, ICE gensets) by thermodynamics, part-load efficiency, fuel curves ($\Rightarrow$ Module 3), and grid-interface constraints.
+    \end{enumerate}
+  \end{block}
+\end{frame}
+
+% =============================================================================
+\section{Wind Turbines}
+% =============================================================================
+
+\begin{frame}{Wind Resource \& Actuator-Disk Betz Limit}
+  \begin{columns}[c]
+    \begin{column}{0.44\textwidth}
+      \centering
+      \resizebox{\textwidth}{!}{\input{images/schematics/wind_actuator_disk.tex}}
+      \vspace{0.3em}
+      \begin{alertblock}{Cubic \& Swept-Area Scaling}
+        \tiny $P_w \propto \rho R^2 v^3$: doubling wind speed gives $8\times$ power; doubling blade radius $R$ gives $4\times$ power! (Site $v$ distribution \& hub height are critical.)
+      \end{alertblock}
+    \end{column}
+    \begin{column}{0.54\textwidth}
+      \scriptsize
+      Kinetic energy flux across rotor swept area $A = \pi R^2$ ($\dot{m} = \rho A v$):
+      \[
+        P_w = \frac{1}{2}\dot{m} v^2 = \frac{1}{2}\rho A v^3
+      \]
+      With upstream $v_u$, downstream $v_d$, ratio $\lambda_w = v_d / v_u$, and disk velocity $v_r = \frac{v_u + v_d}{2}$:
+      \[
+        P_b = \frac{1}{2}\rho A \frac{v_u + v_d}{2}(v_u^2 - v_d^2) = \frac{1}{2} C_p(\lambda_w)\,\rho A v_u^3
+      \]
+      where $C_p(\lambda_w) = \frac{1}{2}(1+\lambda_w)(1-\lambda_w^2)$ is maximized at $\lambda_w = \frac{1}{3}$:
+      \[
+        \boxed{C_{p,\max} = \frac{16}{27} \approx 59.3\%} \quad \text{(\textbf{Betz Limit})}
+      \]
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Rotor Aerodynamics: $C_p(\lambda, \beta)$ vs.\ Tip-Speed Ratio}
+  \vspace{-0.3em}
+  \begin{columns}[c]
+    \begin{column}{0.60\textwidth}
+      \centering
+      \includegraphics[width=0.94\textwidth,height=0.64\textheight,keepaspectratio]{wind_cp_tsr.pdf}
+    \end{column}
+    \begin{column}{0.38\textwidth}
+      \begin{block}{Tip-Speed Ratio ($\lambda$)}
+        \scriptsize
+        \[
+          \lambda = \frac{\omega_r R}{v}
+        \]
+        Ratio of blade tip speed to incoming wind speed.
+      \end{block}
+      \vspace{0.2em}
+      \begin{itemize}\scriptsize\setlength{\itemsep}{3pt}
+        \item \textbf{Peak efficiency:} Modern 3-blade HAWTs achieve $C_{p,\max} \approx 0.45\text{--}0.50$ at $\lambda_{\mathrm{opt}} \approx 6\text{--}8$.
+        \item \textbf{Variable-speed advantage:} Adjusting $\omega_r \propto v$ locks onto $\lambda_{\mathrm{opt}}$ over wide wind speeds.
+        \item \textbf{Pitch angle $\beta$:} Increasing $\beta$ reduces angle of attack, shedding aerodynamic torque above rated wind.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Wind Turbine Operating Regions \& Power Curve}
+  \begin{columns}[c]
+    \begin{column}{0.62\textwidth}
+      \centering
+      \includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{wind_power_curve.pdf}
+    \end{column}
+    \begin{column}{0.36\textwidth}
+      \begin{itemize}\scriptsize\setlength{\itemsep}{3pt}
+        \item \textbf{Region 1 ($v < v_{\mathrm{ci}}$):} Below cut-in ($\sim 3\text{--}4\text{ m/s}$); insufficient torque to overcome losses.
+        \item \textbf{Region 2 ($v_{\mathrm{ci}} \le v < v_{\mathrm{rated}}$):} Generator torque / converter tracks $\lambda_{\mathrm{opt}}$ ($P \propto v^3$).
+        \item \textbf{Region 3 ($v_{\mathrm{rated}} \le v \le v_{\mathrm{co}}$):} Power capped at $P_{\mathrm{rated}}$ via \textbf{blade pitch} (large turbines) or \textbf{passive stall / tail-furling} (small units) to protect generator \& converter.
+        \item \textbf{Region 4 ($v > v_{\mathrm{co}}$):} Cut-out braking ($\sim 25\text{ m/s}$) prevents structural damage.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Electromechanical Conversion: Generator Topologies}
+  \vspace{-0.4em}
+  \begin{columns}[c]
+    \begin{column}{0.48\textwidth}
+      \centering
+      \resizebox{0.96\textwidth}{!}{\input{images/schematics/wind_topologies.tex}}
+    \end{column}
+    \begin{column}{0.50\textwidth}
+      \centering\tiny
+      \setlength{\tabcolsep}{3pt}
+      \begin{tabular}{@{}l p{1.9cm} p{2.7cm}@{}}
+        \toprule
+        \textbf{Type} & \textbf{Converter} & \textbf{Pros / Cons} \\
+        \midrule
+        \textbf{Type 1} (SCIG) & None (soft-start) & Fixed speed, poor $C_p$, draws $Q$, grid-fault sensitive \\
+        \textbf{Type 3} (DFIG) & $\sim 30\%$ B2B rotor converter & Variable speed ($\pm 30\%$); gearbox + slip rings \\
+        \textbf{Type 4} (PMSG) & $100\%$ full-scale B2B VSC & Gearless direct-drive, wide MPPT, full $Q$ / FRT support \\
+        \bottomrule
+      \end{tabular}
+      \vspace{0.25em}
+      \begin{block}{Industry Trend}
+        \tiny Direct-drive PMSG (Type 4) eliminates gearbox wear and dominates both small microgrid wind ($<50\text{ kW}$) and giant offshore turbines ($5\text{--}15+\text{ MW}$).
+      \end{block}
+      \vspace{0.1em}
+      \videolink{https://youtu.be/JJr4PIuQp2w}{Wind Drivetrain}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Wind Turbines in Microgrids: Interfaces \& Siting Reality}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Power Electronics Interface (Small Wind)}
+        \footnotesize
+        \begin{itemize}\setlength{\itemsep}{2pt}
+          \item \textbf{Passive diode rectifier + Boost DC--DC + VSC:} low cost; boost stage adjusts DC current to track optimal torque ($\propto \omega_r^2$).
+          \item \textbf{Active front-end (AFE) + VSC:} lower generator harmonic heating and smooth torque down to low wind speeds.
+          \item High-wind protection often pairs electronic brake / \textbf{dump load} with mechanical furling.
+        \end{itemize}
+      \end{block}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{alertblock}{Microgrid Siting \& Complementarity}
+        \footnotesize
+        \begin{itemize}\setlength{\itemsep}{2pt}
+          \item \textbf{Urban turbulence:} Obstacles lower $v$ and cause severe shear; wind shear $v(z) \propto (z/z_0)^\alpha$ favors high masts in open terrain.
+          \item \textbf{Wind vs.\ PV:} In Belgium / Europe, wind peaks in winter and at night while PV peaks in summer midday $\Rightarrow$ combining both reduces seasonal storage sizing!
+        \end{itemize}
+      \end{alertblock}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\subsection{Photovoltaic Generation}
+
+\begin{frame}{PV Effect, Cell Technologies \& Operating Conditions}
+  \begin{columns}[T]
+    \begin{column}{0.52\textwidth}
+      \begin{block}{Physical Mechanism (p--n Junction)}
+        \scriptsize
+        \begin{enumerate}\setlength{\itemsep}{1.5pt}
+          \item Photons with $h\nu \ge E_g$ ($\SI{1.12}{eV}$ for Si) excite electron--hole pairs across the bandgap.
+          \item Built-in electric field at the p--n depletion zone separates carriers $\Rightarrow$ photocurrent $I_L$.
+          \item Unabsorbed ($h\nu < E_g$) \& excess ($h\nu - E_g$) energy heats the cell (Shockley--Queisser single-junction limit $\approx 33\%$).
+        \end{enumerate}
+      \end{block}
+      \vspace{0.15em}
+      \videolink{https://youtu.be/L_q6LRgKpTw}{How Solar Cells Work}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \begin{block}{STC vs.\ Real-World NOCT / NMOT}
+        \scriptsize
+        \begin{itemize}\setlength{\itemsep}{1.5pt}
+          \item \textbf{STC (Nameplate $\text{W}_\text{p}$):} $G = \SI{1000}{W/m^2}$, $T_{\text{cell}} = \SI{25}{\celsius}$, AM1.5 spectrum.
+          \item \textbf{Field Temperature:} Sunlit cells run hot!
+            \[
+              T_{\text{cell}} \approx T_{\text{amb}} + \frac{\mathrm{NOCT} - 20}{800}\,G
+            \]
+            With $\mathrm{NOCT}\approx \SI{45}{\celsius}$, at $T_{\text{amb}}=\SI{30}{\celsius}$ and $G=\SI{1000}{W/m^2}$: $T_{\text{cell}} \approx \SI{61}{\celsius}$!
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Research-Cell vs.\ Commercial Module Efficiencies}
+  \begin{columns}[c]
+    \begin{column}{0.56\textwidth}
+      \centering
+      \includegraphics[width=\textwidth,height=0.68\textheight,keepaspectratio]{PV_efficiencies.jpg}\\[0.15em]
+      {\tiny Source: \href{https://www.nrel.gov/pv/cell-efficiency.html}{NREL Best Research-Cell Efficiency Chart (live updates online)}}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \centering\tiny
+      \setlength{\tabcolsep}{3pt}
+      \begin{tabular}{@{}l c p{2.1cm}@{}}
+        \toprule
+        \textbf{Technology} & \textbf{Module $\eta$} & \textbf{Status / Notes} \\
+        \midrule
+        Mono-Si PERC & $20\text{--}21.5\%$ & Legacy mainstream \\
+        \textbf{TOPCon / HJT} & $\mathbf{22\text{--}24\%}$ & Current utility \& rooftop standard \\
+        \textbf{Bifacial} & $+5\text{--}15\%$ yield & Rear-side albedo harvesting \\
+        CdTe thin-film & $18\text{--}19.5\%$ & Lower temp.\ coeff., utility \\
+        Perovskite/Si & $>34\%$ (lab) & Breaks SQ limit (2-junction) \\
+        \bottomrule
+      \end{tabular}
+      \vspace{0.4em}
+      \begin{alertblock}{Lab Cell vs.\ Module}
+        \tiny Commercial modules sit $2\text{--}4\%$ below record cells due to frame/busbar area, glass encapsulation, and cell-to-cell mismatch.
+      \end{alertblock}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{5-Parameter Single-Diode Equivalent Model}
+  \begin{columns}[c]
+    \begin{column}{0.46\textwidth}
+      \centering
+      \resizebox{\textwidth}{!}{\input{images/schematics/pv_single_diode.tex}}
+      \vspace{0.3em}
+      \begin{block}{Key Datasheet Figures of Merit}
+        \scriptsize
+        \begin{itemize}\setlength{\itemsep}{1pt}
+          \item Short-circuit current $I_{\mathrm{sc}}$ ($V=0$) \& Open-circuit voltage $V_{\mathrm{oc}}$ ($I=0$).
+          \item \textbf{Fill Factor:} $\mathrm{FF} = \frac{V_{\mathrm{mpp}} I_{\mathrm{mpp}}}{V_{\mathrm{oc}} I_{\mathrm{sc}}} \approx 0.75\text{--}0.82$.
+        \end{itemize}
+      \end{block}
+    \end{column}
+    \begin{column}{0.52\textwidth}
+      \begin{block}{Single-Diode $I\text{--}V$ Equation ($I_L, I_0, n, R_s, R_{sh}$)}
+        \footnotesize
+        \[
+          I = I_L - I_0\!\left[\exp\!\left(\frac{V + I R_s}{n N_s V_T}\right) - 1\right] - \frac{V + I R_s}{R_{sh}}
+        \]
+        with thermal voltage $V_T = \frac{k_B T_{\text{cell}}}{q}$ ($\approx \SI{25.7}{mV}$ at $\SI{25}{\celsius}$) and $N_s$ cells in series.
+      \end{block}
+      \vspace{0.2em}
+      \begin{itemize}\scriptsize\setlength{\itemsep}{2pt}
+        \item $R_s$ models contact \& metallization resistance (reduces $\mathrm{FF}$).
+        \item $R_{sh}$ models p--n leakage paths (should be large).
+        \item For quality modules: $I_{\mathrm{sc}} \approx I_L \propto G$.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Effect of Irradiance \& Cell Temperature}
+  \vspace{-0.4em}
+  \begin{center}
+    \includegraphics[width=0.92\textwidth,height=0.43\textheight,keepaspectratio]{pv_iv_pv_irrad_temp.pdf}
+  \end{center}
+  \vspace{-0.4em}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Irradiance ($G$)}
+        \scriptsize $I_{\mathrm{sc}}$ scales \textbf{linearly} with $G$, while $V_{\mathrm{oc}}$ varies only logarithmically ($\propto \ln G$). Thus $P_{\mathrm{mpp}} \approx \propto G$.
+      \end{block}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{alertblock}{Temperature ($T_{\text{cell}}$) — Sizing Rule!}
+        \scriptsize $V_{\mathrm{oc}}$ drops by $\approx -0.3\text{ to }-0.4\%/\mathrm{K}$ ($P_{\mathrm{mpp}} \approx -0.35\%/\mathrm{K}$). \textbf{Cold sunny mornings} push string $V_{\mathrm{oc}}$ above STC — verify $V_{\mathrm{oc}}(T_{\min}) < V_{\mathrm{dc,max}}$ of the inverter!
+      \end{alertblock}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{From Cells to Arrays: Partial Shading \& Bypass Diodes}
+  \vspace{-0.4em}
+  \begin{center}
+    \includegraphics[width=0.92\textwidth,height=0.41\textheight,keepaspectratio]{pv_partial_shading.pdf}
+  \end{center}
+  \vspace{-0.4em}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \begin{itemize}\scriptsize\setlength{\itemsep}{1pt}
+        \item \textbf{Series string:} adds $V_{\mathrm{oc}}$; current is limited by the weakest/shaded cell $\Rightarrow$ without protection, shaded cells dissipate power as heat (\textbf{hot-spots}).
+        \item \textbf{Parallel strings:} add $I_{\mathrm{sc}}$ at constant voltage (blocking diodes/fuses prevent reverse current).
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{alertblock}{Bypass Diodes \& Multi-Peak $P\text{--}V$}
+        \scriptsize Modules place 1 bypass diode per $20\text{--}24$ cells. When shaded, the diode conducts and bypasses that substring, saving power but creating \textbf{multiple $P\text{--}V$ peaks (Local vs.\ Global MPP)}.
+      \end{alertblock}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{PV Array Power Electronics Architectures \& Inverter Sizing}
+  \vspace{-0.4em}
+  \begin{center}
+    \resizebox{0.84\textwidth}{!}{\input{images/schematics/pv_architectures.tex}}
+  \end{center}
+  \vspace{-0.3em}
+  \begin{columns}[T]
+    \begin{column}{0.56\textwidth}
+      \centering\tiny
+      \setlength{\tabcolsep}{3pt}
+      \begin{tabular}{@{}l l l@{}}
+        \toprule
+        \textbf{Architecture} & \textbf{Granularity} & \textbf{Best Fit} \\
+        \midrule
+        Central & Whole array & Utility-scale, uniform sun \\
+        String (multi-MPPT) & $1\text{--}4$ strings/MPPT & Commercial \& residential roofs \\
+        DC Optimizers & Module DC--DC & Complex roofs, partial shading \\
+        Microinverters & Module DC--AC & Residential, zero HV DC cabling \\
+        \bottomrule
+      \end{tabular}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{block}{DC/AC Oversizing \& Clipping}
+        \tiny Arrays are often sized at $\mathrm{ILR} = P_{\mathrm{PV,STC}} / S_{\mathrm{inv}} \approx 1.1\text{--}1.3$. Mild summer midday \textbf{clipping} is traded for higher inverter efficiency and morning/evening energy yield.
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Operating PV at Maximum Power (MPPT Overview)}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Why Active Tracking Is Needed}
+        \begin{itemize}\footnotesize\setlength{\itemsep}{3pt}
+          \item A direct resistive load rarely matches $R_{\mathrm{mpp}} = V_{\mathrm{mpp}} / I_{\mathrm{mpp}}$ as solar irradiance $G$ and cell temperature $T_{\mathrm{cell}}$ vary continuously.
+          \item A \textbf{DC--DC stage} (or VSC input stage) dynamically adjusts PV terminal voltage $V_{\mathrm{PV}} \to V_{\mathrm{mpp}}$ to harvest peak power.
+        \end{itemize}
+      \end{block}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{alertblock}{Normal Operation vs.\ Curtailment}
+        \begin{itemize}\footnotesize\setlength{\itemsep}{3pt}
+          \item \textbf{Normal (grid-tied):} tracks MPP via Perturb \& Observe (P\&O) or Incremental Conductance; global sweeps handle partial shading.
+          \item \textbf{Curtailment (islanded / excess):} shifts \emph{off-MPP} toward $V_{\mathrm{oc}}$ to shed power safely!
+          \item \textbf{$\Rightarrow$ Module 2 (Lecture 5):} Converter impedance matching \& closed-loop MPPT control.
+        \end{itemize}
+      \end{alertblock}
+    \end{column}
+  \end{columns}
+  \vspace{0.3em}
+  \hfill\videolink{https://youtu.be/0ItjKs7aJFM}{MPPT Tracking Concept}
+\end{frame}
+
+\subsection{Fuel Cells}
+
+\begin{frame}{Fuel Cells: Electrochemical Principle \& Technologies}
+  \vspace{-0.4em}
+  \begin{columns}[c]
+    \begin{column}{0.45\textwidth}
+      \centering
+      \resizebox{0.94\textwidth}{!}{\input{images/schematics/pemfc_schematic.tex}}
+      \vspace{0.15em}
+      \begin{block}{Thermodynamic Bounds ($\mathrm{H}_2/\mathrm{O}_2$)}
+        \tiny Reversible cell voltage $E_r = \SI{1.23}{V}$ (at $25^\circ\text{C}$); ideal thermodynamic efficiency $\eta_{\max} = \Delta G / \Delta H_{\mathrm{HHV}} = 83\%$.
+      \end{block}
+    \end{column}
+    \begin{column}{0.53\textwidth}
+      \begin{itemize}\scriptsize\setlength{\itemsep}{1.5pt}
+        \item Converts chemical energy directly into DC electricity (no Carnot limit) using continuous $\mathrm{H}_2$ + $\mathrm{O}_2$ feeds.
+        \item Reversible pair with an electrolyzer = seasonal $\mathrm{H}_2$ storage!
+      \end{itemize}
+      \vspace{0.2em}
+      \centering\tiny
+      \setlength{\tabcolsep}{3pt}
+      \begin{tabular}{@{}l p{2.3cm} p{2.5cm}@{}}
+        \toprule
+        \textbf{Metric} & \textbf{PEMFC} & \textbf{SOFC} \\
+        \midrule
+        Electrolyte & Nafion polymer & Solid ceramic ($\text{YSZ}$) \\
+        Temp.\ & $60\text{--}\SI{80}{\celsius}$ & $600\text{--}\SI{900}{\celsius}$ \\
+        Fuel & Pure $\mathrm{H}_2$ (CO poisons Pt) & $\mathrm{H}_2$, $\mathrm{CH}_4$, biogas (internal reforming) \\
+        Dynamics & Fast start (sec--min) & Slow thermal ramp (hours); high-grade CHP \\
+        Elec.\ $\eta$ & $40\text{--}60\%$ & $50\text{--}65\%$ ($>85\%$ CHP) \\
+        \bottomrule
+      \end{tabular}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{PEMFC Polarization Curve \& Microgrid Integration}
+  \vspace{-0.3em}
+  \begin{columns}[c]
+    \begin{column}{0.56\textwidth}
+      \centering
+      \includegraphics[width=0.96\textwidth,height=0.64\textheight,keepaspectratio]{fc_polarization.pdf}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{itemize}\scriptsize\setlength{\itemsep}{3pt}
+        \item \textbf{Three loss zones:} Activation (Tafel drop at low $j$), Ohmic ($I R_{\mathrm{mem}}$ linear slope), and Concentration (gas diffusion starvation at high $j$).
+        \item \textbf{Operating point:} Cells are operated near $0.65\text{--}\SI{0.70}{V}$ ($\eta \sim 55\%$) rather than peak power ($\sim \SI{0.45}{V}$) to limit heat \& degradation.
+        \item \textbf{Power electronics:} Requires high step-up (or isolated) DC--DC converter with \textbf{very low input current ripple} ($<5\%$) to protect membrane/catalyst.
+        \item \textbf{Hybridization:} Slow balance-of-plant compressors/valves require pairing with a \textbf{battery or supercapacitor} for fast load steps.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\subsection{Microturbines}
+
+\begin{frame}{Microturbines: Recuperated Brayton Cycle \& CHP}
+  \begin{columns}[c]
+    \begin{column}{0.54\textwidth}
+      \centering
+      \resizebox{\textwidth}{!}{\input{images/schematics/microturbine_brayton.tex}}
+    \end{column}
+    \begin{column}{0.44\textwidth}
+      \begin{itemize}\scriptsize\setlength{\itemsep}{2.5pt}
+        \item Units typically $20\text{--}\SI{500}{kW}$ running a \textbf{recuperated Brayton cycle} on a single shaft with \textbf{oil-free air foil bearings} (low maintenance, long overhaul intervals).
+        \item \textbf{Recuperator is crucial:} Pre-heats compressed air using hot turbine exhaust, lifting electrical efficiency from $\sim 15\%$ to $\mathbf{25\text{--}33\%}$.
+        \item \textbf{Combined Heat \& Power (CHP):} Clean exhaust heat recovery raises total energy efficiency to $\mathbf{75\text{--}85\%}$ (ideal for hospitals, campuses, district heat).
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Microturbine Power Interface \& Microgrid Operation}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Mandatory Back-to-Back Converter}
+        \footnotesize
+        \begin{itemize}\setlength{\itemsep}{2pt}
+          \item Compact rotor spins at $\mathbf{50,000\text{--}120,000\text{ rpm}}$ $\Rightarrow$ Permanent Magnet Generator (PMG) outputs high-frequency AC ($\sim 1\text{--}\SI{3}{kHz}$).
+          \item Requires a mandatory \textbf{Active Rectifier + DC-link + Grid VSC} to produce $\SI{50}{Hz}$ AC.
+          \item Same converter acts as \textbf{motor starter} to spin up the shaft during ignition!
+        \end{itemize}
+      \end{block}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{alertblock}{Operational Pros \& Cons}
+        \footnotesize
+        \begin{itemize}\setlength{\itemsep}{2pt}
+          \item \textbf{Fuel flexibility:} Natural gas, biogas, landfill gas, or hydrogen blends with very low $\mathrm{NO}_x$ emissions.
+          \item \textbf{Part-load \& ambient sensitivity:} Efficiency drops steeply below $50\%$ load and output derates on hot days (lower air density).
+          \item \textbf{Role:} Steady dispatchable CHP baseload rather than rapid peak-shaving.
+        \end{itemize}
+      \end{alertblock}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\subsection{Internal Combustion Engines}
+
+\begin{frame}{ICEs (Gensets): Thermodynamic Cycles \& Grid Interface}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Thermodynamic Cycles \& Features}
+        \scriptsize
+        \begin{itemize}\setlength{\itemsep}{2pt}
+          \item \textbf{4-stroke cycle:} Intake $\to$ Compression $\to$ Power $\to$ Exhaust.
+          \item \textbf{Diesel} (compression-ignition, $35\text{--}45\%$ $\eta_{\mathrm{el}}$) vs.\ \textbf{Otto} (spark-ignition, natural gas / biogas, $30\text{--}40\%$ $\eta_{\mathrm{el}}$).
+          \item Sizes from a few kW to multi-MW; low CAPEX, mobile, rapid cold start ($10\text{--}\SI{30}{s}$).
+        \end{itemize}
+      \end{block}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Electromechanical Interface}
+        \scriptsize
+        \begin{itemize}\setlength{\itemsep}{2pt}
+          \item \textbf{Standard synchronous genset:} Direct-coupled at $1500\text{ rpm}$ (4-pole, $\SI{50}{Hz}$). Speed \textbf{governor} regulates $P/f$; \textbf{AVR} regulates $V/Q$.
+          \item Provides physical \textbf{rotational inertia} and high \textbf{short-circuit current} ($3\text{--}6\times I_{\mathrm{nom}}$) for protection trips!
+          \item \textbf{Variable-speed inverter genset:} PMG + rectifier + VSC allows lower rpm at light load (quieter, better part-load fuel economy).
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Part-Load Efficiency, Fuel Curve \& Module 3 Dispatch}
+  \vspace{-0.4em}
+  \begin{center}
+    \includegraphics[width=0.90\textwidth,height=0.40\textheight,keepaspectratio]{dispatchable_efficiency_fuel.pdf}
+  \end{center}
+  \vspace{-0.4em}
+  \begin{block}{Microgrid Dispatch \& Hybridization (Bridge to Module 3)}
+    \tiny
+    \begin{itemize}\setlength{\itemsep}{1pt}
+      \item \textbf{Willans affine model:} $F(P) = a\,P + b\,P_{\mathrm{rated}}$ ($b \approx 0.10\text{--}0.15$ no-load fuel) with binary commitment $u_t \in \{0,1\}$, start-up costs, ramp limits, and minimum stable load $P_{\min} \approx 30\text{--}40\% P_{\mathrm{rated}}$ (below which \textbf{wet stacking / soot} degrades the engine).
+      \item \textbf{Diesel--BESS Hybrid:} Pair genset with battery so genset runs near optimal $70\text{--}85\%$ load (charging BESS) or stays OFF while BESS handles low/volatile loads!
+    \end{itemize}
+  \end{block}
+\end{frame}
+
+% =============================================================================
+\section{Synthesis \& Key Takeaways}
+% =============================================================================
+
+\begin{frame}{Summary Comparison of Microgrid Generation Sources}
+  \vspace{-0.3em}
+  \begin{center}
+  \tiny
+  \setlength{\tabcolsep}{3pt}
+  \renewcommand{\arraystretch}{1.15}
+  \begin{tabularx}{\textwidth}{l c c c c X}
+    \toprule
+    \textbf{Technology} & \textbf{Typical Size} & \textbf{Elec.\ $\eta$ (CHP)} & \textbf{Dispatchable?} & \textbf{Interface} & \textbf{Key Microgrid Role \& Constraint} \\
+    \midrule
+    Solar PV & $\text{kW}\text{--}\text{MW}$ & $20\text{--}24\%$ & Non-dispatchable & DC--DC + VSC & Lowest LCOE; requires MPPT + storage/curtailment \\
+    Wind (Type 4) & $\text{kW}\text{--}15\text{ MW}$ & $C_p \le 48\%$ & Non-dispatchable & AC--DC--AC & Cubic $v^3$ sensitivity; winter/night complement to PV \\
+    PEMFC / SOFC & $\text{kW}\text{--}\text{MW}$ & $40\text{--}65\%$ ($85\%$) & Yes ($\mathrm{H}_2$/NG) & High-ratio DC--DC + VSC & High part-load $\eta$; slow transients (pair with BESS) \\
+    Microturbine & $20\text{--}500\text{ kW}$ & $25\text{--}33\%$ ($80\%$) & Yes (NG/biogas) & Active Rec.\ + VSC & Ultra-low $\text{NO}_x$, oil-free, ideal for steady CHP \\
+    ICE Genset & $\text{kW}\text{--}\text{MW}$ & $30\text{--}45\%$ ($80\%$) & Yes (Diesel/gas) & Sync.\ Gen.\ (or VSC) & Fast backup, inertia \& fault current; $P_{\min} \ge 30\%$ \\
+    \bottomrule
+  \end{tabularx}
+  \end{center}
+\end{frame}
+
+\begin{frame}{Key Takeaways}
+  \begin{block}{Core Principles from Lecture 3}
+    \begin{enumerate}\small\setlength{\itemsep}{3pt}
+      \item \textbf{Wind harvesting is governed by $P \propto \rho A v^3$ and the Betz limit ($59.3\%$):} Variable-speed PMSG / DFIG drivetrains track $\lambda_{\mathrm{opt}}$ in Region 2 and pitch/limit power in Region 3.
+      \item \textbf{PV follows the 5-parameter single-diode model:} $I_{\mathrm{sc}} \propto G$ while $V_{\mathrm{oc}}$ rises on cold days; bypass diodes prevent hot-spots but induce multi-peak $P\text{--}V$ curves tracked by MPPT.
+      \item \textbf{Dispatchable DERs have distinct efficiency \& operational constraints:} Fuel cells peak at part-load (needing low-ripple boost + BESS), microturbines shine in CHP via recuperation, and ICE gensets provide inertia \& backup subject to $P_{\min} \approx 30\text{--}40\%$.
+      \item \textbf{Bridge ahead:} Converter control (MPPT, rectifiers, VSCs) is developed in \textbf{Module 2}, and economic dispatch curves feed into \textbf{Module 3}.
+    \end{enumerate}
+  \end{block}
+\end{frame}

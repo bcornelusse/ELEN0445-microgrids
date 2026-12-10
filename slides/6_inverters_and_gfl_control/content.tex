@@ -1,0 +1,660 @@
+\titleframe
+
+% -----------------------------------------------------------------------------
+% Learning Objectives & Outline
+% -----------------------------------------------------------------------------
+\begin{frame}{Learning Objectives}
+  \vspace{-0.4em}
+  \begin{block}{By the end of this lecture, you will be able to:}
+    \begin{enumerate}\scriptsize\setlength{\itemsep}{1pt}
+      \item \textbf{Classify} power electronic converters and identify Voltage Source Converter (VSC) bridge topologies ($1\phi$ half/full-bridge, $3\phi$ 6-switch).
+      \item \textbf{Derive} the PWM modulation index, the DC-link voltage condition ($V_{\text{dc}} \ge \hat{V}_{\text{ac}}$), and passive output filter trade-offs (L, LC, LCL).
+      \item \textbf{Apply} Clarke ($abc \to \alpha\beta0$) and Park ($dq0$) transformations and compute instantaneous $P, Q$ in the rotating frame.
+      \item \textbf{Design} a Synchronous Reference Frame Phase-Locked Loop (SRF-PLL) and a single-phase SOGI-PLL for grid synchronization.
+      \item \textbf{Formulate \& tune} a Grid-Following (GFL) cascaded controller: inner decoupled $dq$ PI current loop + outer $PQ$, $V_{\text{dc}}$, and battery CC-CV loops.
+    \end{enumerate}
+  \end{block}
+\end{frame}
+
+\begin{frame}{Motivation: Educational Microgrid Setup (B37, Room 0/64)}
+  \begin{columns}[c]
+    \begin{column}{0.56\textwidth}
+      \centering
+      \includegraphics[width=\textwidth,height=0.68\textheight,keepaspectratio]{images/room_b37.png}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{block}{Real-Time Hardware Setup}
+        \begin{itemize}\small
+          \item \textbf{Inverter-Charger:} Victron MultiPlus \SI{800}{VA} (bidirectional, $1\phi$).
+          \item \textbf{Battery:} \SI{12}{V}, \SI{100}{Ah} Lead-Acid AGM (\SI{1.2}{kWh}).
+          \item \textbf{PV Generation:} $3\times\SI{300}{Wp}$ panels + SMA Sunny Boy \SI{800}{VA} MPPT inverter.
+          \item \textbf{Loads:} Critical load + sheddable load via controlled relay.
+        \end{itemize}
+      \end{block}
+      \vspace{0.2em}
+      {\footnotesize $\rightarrow$ Question: \emph{How do these inverters actually synthesize voltage/current and coordinate power?}}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Single-Wire Equivalent Diagram of Room 0/64 Microgrid}
+  \vspace{-0.5em}
+  \begin{center}
+  \begin{tikzpicture}[
+    scale=0.84, transform shape,
+    node distance=1.4cm,
+    box/.style={draw, rounded corners=2pt, minimum width=2.0cm, minimum height=0.95cm, align=center, font=\footnotesize, fill=blue!6},
+    dev/.style={draw, rounded corners=2pt, minimum width=2.2cm, minimum height=0.95cm, align=center, font=\footnotesize, fill=teal!8},
+    arr/.style={-{Stealth[length=2.2mm]}, thick}
+  ]
+    % AC Bus
+    \draw[ultra thick, blue!70!black] (-5.2,0) -- (5.2,0);
+    \node[above, font=\scriptsize\bfseries, blue!70!black] at (0,0.05) {Single-Phase AC Bus (\SI{230}{V}, \SI{50}{Hz})};
+
+    % Grid & PCC
+    \node[box, fill=gray!12] (grid) at (-4.3, 1.8) {Utility Grid\\(\SI{230}{V}, \SI{50}{Hz})};
+    \draw[thick] (-4.3, 0) -- (-4.3, 0.5);
+    \draw[thick] (-4.3, 0.5) -- (-4.05, 0.95); % contactor
+    \draw[thick] (-4.3, 0.95) -- (grid.south);
+    \node[right, font=\scriptsize] at (-4.0, 0.72) {PCC / Relay};
+    \draw[arr, blue!70!black] (-4.65, 1.15) -- (-4.65, 0.35) node[midway, left, font=\scriptsize] {$P_{\text{grid}}$};
+
+    % Victron MultiPlus + Battery
+    \node[dev] (victron) at (-1.3, -1.3) {Victron MultiPlus\\\SI{800}{VA} (GFL/GFM)};
+    \node[box, fill=orange!10] (bat) at (-1.3, -2.9) {Battery Bank\\\SI{12}{V}, \SI{100}{Ah}};
+    \draw[thick] (-1.3, 0) -- (victron.north);
+    \draw[thick] (victron.south) -- (bat.north);
+    \draw[arr, teal!70!black] (-1.75, -0.8) -- (-1.75, -0.15) node[midway, left, font=\scriptsize] {$P_{\text{bat}}$};
+
+    % Sunny Boy + PV
+    \node[dev] (sunny) at (2.0, 1.55) {SMA Sunny Boy\\\SI{800}{VA} MPPT (GFL)};
+    \node[box, fill=yellow!15] (pv) at (2.0, 3.05) {PV Array\\$3\times\SI{300}{Wp}$};
+    \draw[thick] (pv.south) -- (sunny.north);
+    \draw[thick] (sunny.south) -- (2.0, 0);
+    \draw[arr, orange!80!black] (1.55, 0.85) -- (1.55, 0.15) node[midway, left, font=\scriptsize] {$P_{\text{pv}}$};
+
+    % Loads
+    \node[box, fill=red!8] (load1) at (2.3, -1.6) {Critical Load};
+    \node[box, fill=red!14] (load2) at (4.6, -1.6) {Sheddable Load};
+    \draw[thick] (2.3, 0) -- (load1.north);
+    \draw[thick] (4.6, 0) -- (4.6, -0.55);
+    \draw[thick] (4.6, -0.55) -- (4.85, -0.95);
+    \draw[thick] (4.6, -0.95) -- (load2.north);
+    \node[right, font=\scriptsize] at (4.85, -0.75) {Shed relay};
+    \draw[arr, red!70!black] (3.35, -0.15) -- (3.35, -0.85) node[midway, left, font=\scriptsize] {$P_{\text{loads}}$};
+  \end{tikzpicture}
+  \end{center}
+  \vspace{-0.4em}
+  \centering\small AC-side power sign convention (Typhoon-HIL lab): $\mathbf{P_{\text{grid}} + P_{\text{pv}} + P_{\text{bat}} = P_{\text{loads}}}$
+\end{frame}
+
+\begin{frame}{Outline}
+  \tableofcontents
+\end{frame}
+
+% =============================================================================
+\section{Converter Classification \& VSC Topologies}
+% =============================================================================
+
+\begin{frame}{Classification of Power Electronic Converters}
+  \framesubtitle{Adapted from Mohan et al. [1] and Yazdani \& Iravani [2]}
+  \vspace{-0.5em}
+  \begin{table}\centering\scriptsize
+    \begin{tabular}{p{2.7cm} p{5.3cm} p{5.2cm}}
+      \toprule
+      \textbf{Criterion} & \textbf{Categories} & \textbf{Relevance to Microgrids} \\
+      \midrule
+      1. Port current type & DC--DC, DC--AC, AC--DC, AC--AC & Interfaces DC DERs (PV, battery) to AC/DC buses \\
+      2. Active power flow & \textbf{Inverter} ($P: \text{DC}\to\text{AC}$) vs. \textbf{Rectifier} ($P: \text{AC}\to\text{DC}$) & Bidirectional BESS converters act as both \\
+      3. Switching device & \textbf{Line-Commutated (LCC)}: thyristors (HVDC) \newline \textbf{Force-Commutated}: MOSFETs / IGBTs & Microgrid DERs exclusively use force-commutated switches (PWM) \\
+      4. DC-side polarity & \textbf{VSC} (constant DC voltage polarity, large $C_{\text{dc}}$) \newline \textbf{CSC} (constant DC current polarity, large $L_{\text{dc}}$) & \textbf{VSC} is standard (grid is stiff voltage; $P$ controlled via AC voltage modulation) \\
+      \bottomrule
+    \end{tabular}
+  \end{table}
+  \vspace{-0.2em}
+  \begin{alertblock}{Scope of Module 2}
+    \scriptsize We focus on \textbf{force-commutated Voltage Source Converters (VSCs)} interfacing DERs to AC microgrids.
+  \end{alertblock}
+\end{frame}
+
+\begin{frame}{Classifying the B37 Laboratory Devices}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Victron MultiPlus (\SI{800}{VA})}
+        \begin{itemize}\footnotesize
+          \item \textbf{Ports:} 2 AC ports (grid-in, loads-out) + 1 DC port (\SI{12}{V} battery).
+          \item \textbf{Power flow:} \textbf{Bidirectional} (charges battery as rectifier, supplies loads as inverter).
+          \item \textbf{Hardware:} Force-commutated MOSFET/IGBT VSC (battery maintains stiff DC voltage).
+          \item \textbf{Control mode:} Can switch between \textbf{GFL} (grid-tied) and \textbf{GFM} (islanded UPS).
+        \end{itemize}
+      \end{block}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{block}{SMA Sunny Boy (\SI{800}{VA})}
+        \begin{itemize}\footnotesize
+          \item \textbf{Ports:} 1 DC port (PV array) + 1 AC port.
+          \item \textbf{Power flow:} \textbf{Unidirectional} ($\text{DC}\to\text{AC}$ by control limits; PV cannot absorb power).
+          \item \textbf{Hardware:} Force-commutated VSC with large DC-link capacitor bank (plus input boost stage for MPPT).
+          \item \textbf{Control mode:} \textbf{GFL} with active power reference $P_{\text{ref}}$ from MPPT (or curtailed by $P/f$ droop).
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+  \vspace{0.4em}
+  {\footnotesize \textit{Note:} Manufacturers rarely disclose exact internal schematics, but port behavior and control interfaces identify them as VSCs.}
+\end{frame}
+
+\begin{frame}{AC--DC VSC Bridge Topologies in Practice}
+  \vspace{-0.4em}
+  \begin{columns}[T]
+    \begin{column}{0.31\textwidth}
+      \centering
+      \textbf{Half-Bridge ($1\phi$)}\\[0.2em]
+      \includegraphics[width=0.9\textwidth,height=0.36\textheight,keepaspectratio]{half_bridge.pdf}\\[0.2em]
+      {\footnotesize 2 switches, split DC bus ($V_{\text{dc}}/2$); $V_{\text{ac},\max} = \frac{1}{2}V_{\text{dc}}$}
+    \end{column}
+    \begin{column}{0.34\textwidth}
+      \centering
+      \textbf{Full-Bridge ($1\phi$)}\\[0.2em]
+      \includegraphics[width=0.9\textwidth,height=0.36\textheight,keepaspectratio]{full_bridge.pdf}\\[0.2em]
+      {\footnotesize 4 switches (H-bridge); bipolar/unipolar PWM; $V_{\text{ac},\max} = V_{\text{dc}}$}
+    \end{column}
+    \begin{column}{0.34\textwidth}
+      \centering
+      \textbf{Three-Phase Bridge ($3\phi$)}\\[0.2em]
+      \includegraphics[width=0.9\textwidth,height=0.36\textheight,keepaspectratio]{3ph_bridge.pdf}\\[0.2em]
+      {\footnotesize 6 switches; standard $3\phi$ VSC; $\hat{V}_{\text{LL}} \le \frac{\sqrt{3}}{2}V_{\text{dc}}$ (SPWM)}
+    \end{column}
+  \end{columns}
+  \vspace{0.4em}
+  \begin{alertblock}{Higher-Voltage Multilevel Topologies}
+    \footnotesize Neutral-Point Clamped (NPC), T-Type, and Modular Multilevel Converters (MMC) reduce $dv/dt$ and filter size in medium/high-voltage systems (beyond today's scope).
+  \end{alertblock}
+\end{frame}
+
+% =============================================================================
+\section{PWM Modulation, Spectra, DC-Link Bounds \& Filters}
+% =============================================================================
+
+\begin{frame}{Single-Phase Inverter Waveforms \& Harmonic Spectra}
+  \vspace{-0.4em}
+  \begin{columns}[c]
+    \begin{column}{0.31\textwidth}
+      \centering
+      \resizebox{0.94\textwidth}{!}{\input{images/schematics/inverter_1ph_bridge.tex}}
+      \vspace{0.2em}
+      \begin{itemize}\tiny\setlength{\itemsep}{1.5pt}
+        \item \textbf{Square-wave:} $\mathrm{THD}=48.3\%$; heavy 3rd, 5th, 7th harmonics.
+        \item \textbf{Quasi-square ($\alpha=30^\circ$):} cancels 3rd harmonic ($\mathrm{THD}=31.1\%$).
+        \item \textbf{Bipolar SPWM:} $v\in\{\pm V_{\mathrm{dc}}\}$; sidebands at $f_{\mathrm{sw}}$.
+        \item \textbf{Unipolar SPWM:} $v\in\{0,\pm V_{\mathrm{dc}}\}$; doubles effective ripple frequency to $2f_{\mathrm{sw}}$, halving $L_f C_f$!
+      \end{itemize}
+      \vspace{0.15em}
+      \videolink{https://youtu.be/qVeERT4nyz8}{Inverter Principle}
+    \end{column}
+    \begin{column}{0.67\textwidth}
+      \centering
+      \includegraphics[width=0.98\textwidth,height=0.73\textheight,keepaspectratio]{inverters_1ph_waveforms.pdf}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Three-Phase VSC: 6-Step, SVPWM \& $LC$ Output Filtering}
+  \vspace{-0.4em}
+  \begin{columns}[c]
+    \begin{column}{0.35\textwidth}
+      \centering
+      \resizebox{0.92\textwidth}{!}{\input{images/schematics/inverter_3ph_bridge.tex}}
+    \end{column}
+    \begin{column}{0.63\textwidth}
+      \begin{itemize}\scriptsize\setlength{\itemsep}{1pt}
+        \item \textbf{6-Step ($180^\circ$):} Triplen harmonics ($3, 9, \dots$) cancel in line-to-line $v_{ab}$; 5th/7th remain ($\mathrm{THD}=31.1\%$).
+        \item \textbf{SVPWM / 3rd-harmonic injection:} Adds zero-sequence common-mode offset $\Rightarrow +15.5\%$ linear voltage ($\hat{V}_{\mathrm{LL}} = V_{\mathrm{dc}}$).
+        \item \textbf{$LC$ / $LCL$ Filtering:} Places $10f_1 \le f_{\mathrm{res}} \le \frac{1}{2}f_{\mathrm{sw}}$ to achieve $\mathrm{THD} < 2\%$ (well below IEEE 519 $5\text{--}8\%$ limit).
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \vspace{0.05em}
+  \begin{center}
+    \includegraphics[width=0.98\textwidth,height=0.25\textheight,keepaspectratio]{inverters_3ph_and_filter.pdf}
+  \end{center}
+  \vspace{-0.4em}
+  {\tiny \textbf{Hands-on:} Explore all FFT spectra in \texttt{notebooks/01\_power\_electronics\_waveforms.ipynb}. \hfill \videolink{https://youtu.be/jOquS6uqpeY}{6-Pulse Inverter}}
+\end{frame}
+
+\begin{frame}{Linear PWM Modulation Principle \& Modulation Index ($m_a$)}
+  \begin{columns}[T]
+    \begin{column}{0.52\textwidth}
+      \begin{itemize}\small
+        \item Switches operate at high switching frequency $f_{\text{sw}}$ (\SI{5}{kHz}--\SI{50}{kHz}) to synthesize an average AC pole voltage $e(t)$ over each switching period $T_{\text{sw}}$.
+        \item \textbf{Single-phase SPWM ($1\phi$ Full Bridge):}
+          \begin{itemize}\footnotesize
+            \item \textbf{Bipolar:} $v_{\text{sw}} \in \{-V_{\text{dc}}, +V_{\text{dc}}\}$, fundamental $\hat{E}_1 = m_a V_{\text{dc}}$.
+            \item \textbf{Unipolar:} $v_{\text{sw}} \in \{-V_{\text{dc}}, 0, +V_{\text{dc}}\}$; doubles effective ripple frequency ($2f_{\text{sw}}$), halving filter size!
+          \end{itemize}
+        \item \textbf{Three-phase ($3\phi$ 6-switch VSC):}
+          \begin{itemize}\footnotesize
+            \item \textbf{SPWM:} $\hat{V}_{\text{ph},1} = m_a \frac{V_{\text{dc}}}{2}$ for $m_a \in [0, 1]$.
+            \item \textbf{SVPWM / 3rd-harmonic injection:} boosts linear range by $\frac{2}{\sqrt{3}}$ (+15.5\%) up to $\hat{V}_{\text{ph},1} = \frac{V_{\text{dc}}}{\sqrt{3}}$ ($\hat{V}_{\text{LL}} = V_{\text{dc}}$).
+          \end{itemize}
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \centering
+      \begin{tikzpicture}[scale=0.72, transform shape]
+        % Carrier & Reference sketch
+        \draw[->] (0,0) -- (5.4,0) node[right,font=\scriptsize] {$\omega t$};
+        \draw[->] (0,-1.8) -- (0,1.9) node[above,font=\scriptsize] {Normalized};
+        \draw[dashed, gray] (0,1.4) -- (5.1,1.4) node[right,font=\scriptsize] {$+1$};
+        \draw[dashed, gray] (0,-1.4) -- (5.1,-1.4) node[right,font=\scriptsize] {$-1$};
+        % Triangle carrier
+        \draw[gray!70, thin] (0,-1.4) -- (0.4,1.4) -- (0.8,-1.4) -- (1.2,1.4) -- (1.6,-1.4) -- (2.0,1.4) -- (2.4,-1.4) -- (2.8,1.4) -- (3.2,-1.4) -- (3.6,1.4) -- (4.0,-1.4) -- (4.4,1.4) -- (4.8,-1.4);
+        % Sine reference
+        \draw[thick, blue!80!black, domain=0:4.8, samples=80] plot (\x, {1.15*sin(\x*75)});
+        \node[blue!80!black, font=\scriptsize] at (3.9, 1.65) {Ref $m_a \sin(\omega t)$};
+        \node[gray!80!black, font=\scriptsize] at (1.3, 1.65) {Carrier ($f_{\text{sw}}$)};
+        % Average note
+        \draw[red!75!black, thick] (0,-2.35) -- (0.6,-2.35) -- (0.6,-2.85) -- (1.1,-2.85) -- (1.1,-2.35) -- (1.8,-2.35) -- (1.8,-2.85) -- (2.3,-2.85) -- (2.3,-2.35) -- (2.7,-2.35) -- (2.7,-2.85) -- (3.5,-2.85) -- (3.5,-2.35) -- (4.3,-2.35) -- (4.3,-2.85) -- (4.8,-2.85);
+        \node[red!75!black, font=\scriptsize, below] at (2.4,-2.9) {PWM Gate Signal $\rightarrow$ Average $\langle v_{\text{sw}} \rangle_{T_{\text{sw}}} = e(t)$};
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{DC-Link Voltage Requirement \& Body-Diode Conduction}
+  \vspace{-0.4em}
+  \begin{columns}[T]
+    \begin{column}{0.55\textwidth}
+      \begin{block}{Why must $V_{\text{dc}}$ exceed the peak AC voltage?}
+        \begin{itemize}\scriptsize
+          \item To stay in linear modulation ($m_a \le 1$) and inject power across filter $(L, R)$, the VSC must synthesize $\hat{E} \approx \hat{V}_{\text{ac}}$:
+            \begin{align*}
+              1\phi\text{ Full Bridge:}\quad V_{\text{dc}} &\ge \hat{V}_{\text{ac}} = \sqrt{2}\,V_{\text{rms}} \approx \SI{325}{V}\quad (V_{\text{rms}}=\SI{230}{V}) \\
+              3\phi\text{ SVPWM:}\quad V_{\text{dc}} &\ge \hat{V}_{\text{LL}} = \sqrt{2}\,V_{\text{LL,rms}} \approx \SI{566}{V}\quad (V_{\text{LL}}=\SI{400}{V})
+            \end{align*}
+          \item \textbf{What if $V_{\text{dc}} < \hat{V}_{\text{ac}}$?} Anti-parallel \textbf{body diodes} conduct whenever $|v_{\text{ac}}(t)| > V_{\text{dc}}$, causing \textbf{uncontrolled AC$\to$DC rectification} charging $C_{\text{dc}}$ up to $\hat{V}_{\text{ac}}$.
+        \end{itemize}
+      \end{block}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{block}{Practical Implications}
+        \begin{itemize}\scriptsize
+          \item \textbf{PV Sunny Boy:} Operates $V_{\text{dc}} \approx 350\text{--}\SI{450}{V}$ via an input DC--DC boost stage or high-voltage PV string.
+          \item \textbf{Battery Victron (\SI{12}{V}):} Uses an isolated \textbf{DC--DC push-pull + step-up transformer} stage so the \SI{12}{V} battery interfaces \SI{230}{V} AC.
+          \item \textbf{Over-modulation ($m_a > 1$):} Injects low-order odd harmonics (3rd, 5th, 7th) and saturates current controllers.
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Passive Output Filters: L, LC, and LCL Topologies}
+  \vspace{-0.5em}
+  \begin{columns}[T]
+    \begin{column}{0.32\textwidth}
+      \centering\textbf{L Filter}\\[0.2em]
+      \begin{circuitikz}[scale=0.68, transform shape, american]
+        \draw (0,0) node[left]{$E$} to[L, l=$L$] (3,0) node[right]{$V_g$};
+      \end{circuitikz}\\[0.3em]
+      \begin{itemize}\scriptsize
+        \item Attenuation: \SI{-20}{dB/dec}
+        \item Simple, no resonance
+        \item Requires large $L$ (bulky, high voltage drop)
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \centering\textbf{LC Filter (typical GFM)}\\[0.2em]
+      \begin{circuitikz}[scale=0.68, transform shape, american]
+        \draw (0,0) node[left]{$E$} to[L, l=$L$] (2.2,0) coordinate(c) to[short,-o] (3.2,0) node[right]{$V_o$};
+        \draw (c) to[C, l=$C_f$] (2.2,-1.5) node[ground]{};
+      \end{circuitikz}\\[0.2em]
+      \begin{itemize}\scriptsize
+        \item Attenuation: \SI{-40}{dB/dec}
+        \item Shapes clean AC voltage $V_o$ for islanded GFM loads
+        \item $f_{\text{res}} = \frac{1}{2\pi\sqrt{LC_f}}$
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.34\textwidth}
+      \centering\textbf{LCL Filter (typical GFL)}\\[0.2em]
+      \begin{circuitikz}[scale=0.68, transform shape, american]
+        \draw (0,0) node[left]{$E$} to[L, l=$L_1$] (1.8,0) coordinate(c) to[L, l=$L_2$] (3.6,0) node[right]{$V_g$};
+        \draw (c) to[C, l=$C_f$] (1.8,-1.5) node[ground]{};
+      \end{circuitikz}\\[0.2em]
+      \begin{itemize}\scriptsize
+        \item Attenuation: \SI{-60}{dB/dec} above $f_{\text{res}}$
+        \item Much smaller total inductance!
+        \item Resonance $f_{\text{res}} = \frac{1}{2\pi}\sqrt{\frac{L_1+L_2}{L_1 L_2 C_f}}$ needs passive ($R_d$) or active damping
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \vspace{0.15em}
+  \begin{block}{Design Rule of Thumb}
+    \scriptsize Choose $10\,f_1 \le f_{\text{res}} \le \frac{1}{2}f_{\text{sw}}$ (e.g. for $f_1=\SI{50}{Hz}$, $f_{\text{sw}}=\SI{20}{kHz}$, aim for $f_{\text{res}} \approx 1.5\text{--}4\text{ kHz}$) so the filter attenuates switching ripple without destabilizing the current loop.
+  \end{block}
+\end{frame}
+
+% =============================================================================
+\section{Coordinate Transformations \& Grid Synchronization (PLL)}
+% =============================================================================
+
+\begin{frame}{Clarke ($abc \to \alpha\beta0$) \& Park ($dq0$) Transformations}
+  \vspace{-0.5em}
+  \begin{columns}[T]
+    \begin{column}{0.56\textwidth}
+      \scriptsize
+      \textbf{Clarke Transform ($abc \to \alpha\beta0$, amplitude-invariant):}
+      \[
+      T_c = \frac{2}{3}
+      \begin{bmatrix}
+        1 & -\frac{1}{2} & -\frac{1}{2} \\
+        0 & \frac{\sqrt{3}}{2} & -\frac{\sqrt{3}}{2} \\
+        \frac{1}{2} & \frac{1}{2} & \frac{1}{2}
+      \end{bmatrix}
+      \]
+      \textbf{Rotation by synchronous angle $\theta = \omega t$:}
+      \[
+      R(\theta) =
+      \begin{bmatrix}
+        \cos\theta & \sin\theta & 0 \\
+        -\sin\theta & \cos\theta & 0 \\
+        0 & 0 & 1
+      \end{bmatrix}
+      \]
+      \textbf{Park Transform ($T_p(\theta) = R(\theta)\,T_c$):}
+      \[
+      T_p(\theta) = \frac{2}{3}
+      \begin{bmatrix}
+        \cos\theta & \cos\!\left(\theta - \frac{2\pi}{3}\right) & \cos\!\left(\theta + \frac{2\pi}{3}\right) \\
+        -\sin\theta & -\sin\!\left(\theta - \frac{2\pi}{3}\right) & -\sin\!\left(\theta + \frac{2\pi}{3}\right) \\
+        \frac{1}{2} & \frac{1}{2} & \frac{1}{2}
+      \end{bmatrix}
+      \]
+      {\tiny \textit{Note:} Power-invariant form replaces $\frac{2}{3}$ by $\sqrt{\frac{2}{3}}$ (and $\frac{1}{2}$ by $\frac{1}{\sqrt{2}}$), making $T_p^{-1} = T_p^\top$.}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \centering
+      \scriptsize \textbf{Waveforms across frames:}\\
+      $V_{abc}(t) \xrightarrow{T_c} V_{\alpha\beta0}(t) \xrightarrow{R(\omega t)} V_{dq0}(t)$\\[0.1em]
+      \includegraphics[width=0.72\textwidth,height=0.145\textheight,keepaspectratio]{images/waveform_abc.png}\\[0.08em]
+      \includegraphics[width=0.72\textwidth,height=0.145\textheight,keepaspectratio]{images/waveform_ab0.png}\\[0.08em]
+      \includegraphics[width=0.72\textwidth,height=0.145\textheight,keepaspectratio]{images/waveform_dq0.png}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Why Use $dq0$? Decoupled DC Quantities \& Instantaneous Power}
+  \vspace{-0.5em}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \begin{itemize}\footnotesize
+        \item Analogous to phasors ($\underline{V}$) in AC steady-state, but valid for \textbf{arbitrary transients}!
+        \item Converts balanced $3\phi$ sinusoids into \textbf{constant DC values} in steady state $\Rightarrow$ standard \textbf{PI controllers} achieve zero steady-state tracking error.
+        \item \textbf{Instantaneous Power (amplitude-invariant $dq0$):}
+          \begin{align*}
+            P(t) &= \frac{3}{2}\big(V_d I_d + V_q I_q\big) \\
+            Q(t) &= \frac{3}{2}\big(V_q I_d - V_d I_q\big)
+          \end{align*}
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Aligning $d$-axis with Grid Voltage ($V_q = 0$)}
+        \begin{itemize}\scriptsize
+          \item If the rotating frame angle $\hat{\theta}(t)$ matches the grid voltage angle, $V_d = \hat{V}_{\text{ph}}$ and $V_q = 0$:
+            \[
+              \mathbf{P = \frac{3}{2} V_d I_d}, \qquad \mathbf{Q = -\frac{3}{2} V_d I_q}
+            \]
+          \item \textbf{Active power $P$} is controlled independently via $I_d$!
+          \item \textbf{Reactive power $Q$} is controlled independently via $I_q$!
+        \end{itemize}
+      \end{block}
+      \vspace{0.15em}
+      \centering\includegraphics[width=0.60\textwidth,height=0.22\textheight,keepaspectratio]{images/waveform_dq0.png}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Three-Phase Synchronous Reference Frame PLL (SRF-PLL)}
+  \vspace{-0.5em}
+  \begin{columns}[c]
+    \begin{column}{0.46\textwidth}
+      \begin{itemize}\scriptsize
+        \item To compute $T_p(\hat{\theta})$, we must track grid phase $\theta(t) = \int \omega\,dt$.
+        \item Since $V_q = \hat{V}_m \sin(\theta - \hat{\theta}) \approx \hat{V}_m (\theta - \hat{\theta})$ for small phase errors:
+          \begin{enumerate}\scriptsize
+            \item Measure $V_{abc}$ and apply $T_p(\hat{\theta})$.
+            \item Feed $V_q$ (target $0$) into a PI controller to adjust $\Delta\hat{\omega}$.
+            \item Add nominal $\omega_0 = 2\pi\cdot\SI{50}{Hz}$ feedforward and integrate to obtain $\hat{\theta}$.
+          \end{enumerate}
+        \item \textbf{Closed-loop small-signal transfer function:}
+          \[
+            \frac{\hat{\theta}(s)}{\theta(s)} = \frac{\hat{V}_m K_p s + \hat{V}_m K_i}{s^2 + \hat{V}_m K_p s + \hat{V}_m K_i}
+          \]
+          {\tiny $\omega_n = \sqrt{\hat{V}_m K_i}$, $\zeta = \frac{K_p}{2}\sqrt{\frac{\hat{V}_m}{K_i}}$ (typically $\zeta \approx 0.707$, bandwidth $15\text{--}\SI{30}{Hz}$).}
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.52\textwidth}
+      \centering
+      \begin{tikzpicture}[
+        scale=0.76, transform shape,
+        block/.style={draw, rectangle, minimum height=0.72cm, minimum width=1.1cm, align=center, font=\scriptsize, fill=blue!7},
+        sum/.style={draw, circle, inner sep=1pt, minimum size=0.45cm, font=\scriptsize},
+        arr/.style={-{Stealth[length=2mm]}, thick}
+      ]
+        \node (vabc) at (0,0) {$V_{abc}$};
+        \node[block, right=0.45cm of vabc] (park) {$T_p(\hat{\theta})$};
+        \node[sum, right=0.5cm of park] (sum1) {$\Sigma$};
+        \node[below=0.35cm of sum1, font=\scriptsize] (zero) {$V_q^* = 0$};
+        \node[block, right=0.45cm of sum1] (pi) {PI\\$K_p + \frac{K_i}{s}$};
+        \node[sum, right=0.45cm of pi] (sum2) {$+$};
+        \node[above=0.4cm of sum2, font=\scriptsize] (w0) {$\omega_0$};
+        \node[block, right=0.4cm of sum2] (int) {$\frac{1}{s}$};
+        \node[right=0.4cm of int, font=\scriptsize] (theta) {$\hat{\theta}$};
+
+        \draw[arr] (vabc) -- (park);
+        \draw[arr] (park) -- node[above,font=\scriptsize]{$V_q$} (sum1);
+        \draw[arr] (zero) -- node[left,font=\scriptsize]{$+$} (sum1);
+        \draw[arr] (sum1) -- (pi);
+        \draw[arr] (pi) -- node[above,font=\scriptsize]{$\Delta\hat{\omega}$} (sum2);
+        \draw[arr] (w0) -- (sum2);
+        \draw[arr] (sum2) -- node[above,font=\scriptsize]{$\hat{\omega}$} (int);
+        \draw[arr] (int) -- (theta);
+        \draw[arr] ($(int.east)+(0.2,0)$) |- (0,-1.4) -| (park.south);
+      \end{tikzpicture}
+      \vspace{0.4em}
+      \begin{block}{Under Distorted / Weak Grids}
+        \scriptsize Harmonic distortion or voltage unbalance ($V^-$ negative sequence) creates $2\omega$ oscillations on $V_q$ unless mitigated by a DSOGI-PLL or notch filter.
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Single-Phase Synchronization: SOGI-PLL (Used in $1\phi$ B37)}
+  \begin{columns}[T]
+    \begin{column}{0.52\textwidth}
+      \begin{itemize}\small
+        \item In single-phase inverters (like the Victron MultiPlus \& Sunny Boy in B37), only one scalar voltage $v_g(t) = \hat{V}\cos\theta$ is measured—there are no $b,c$ phases!
+        \item \textbf{Solution:} Generate an orthogonal quadrature signal $v_\beta(t) = \hat{V}\sin\theta$ (shifted by $90^\circ$) using a \textbf{Second-Order Generalized Integrator (SOGI)}:
+          \[
+            \frac{v_\alpha(s)}{v_g(s)} = \frac{k\hat{\omega} s}{s^2 + k\hat{\omega} s + \hat{\omega}^2}, \qquad
+            \frac{v_\beta(s)}{v_g(s)} = \frac{k\hat{\omega}^2}{s^2 + k\hat{\omega} s + \hat{\omega}^2}
+          \]
+        \item At resonance $s = j\hat{\omega}$: $v_\alpha = v_g$ and $v_\beta$ lags by $90^\circ$ while harmonics are band-pass filtered!
+        \item Apply $R(\hat{\theta})$ directly to $[v_\alpha, v_\beta]^\top$ and regulate $v_q \to 0$.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \centering
+      \begin{tikzpicture}[
+        block/.style={draw, rectangle, minimum height=0.8cm, minimum width=1.6cm, align=center, font=\scriptsize, fill=teal!8},
+        arr/.style={-{Stealth[length=2mm]}, thick}
+      ]
+        \node (vg) at (0,0) {$v_g(t)$};
+        \node[block, right=0.55cm of vg] (sogi) {SOGI\\OSG ($\hat{\omega}$)};
+        \node[block, right=0.8cm of sogi] (rot) {$R(\hat{\theta})$};
+        \node[block, below=0.9cm of rot] (pi) {PI + $\omega_0$ + $\frac{1}{s}$};
+
+        \draw[arr] (vg) -- (sogi);
+        \draw[arr] ($(sogi.east)+(0,0.2)$) -- node[above,font=\scriptsize]{$v_\alpha$} ($(rot.west)+(0,0.2)$);
+        \draw[arr] ($(sogi.east)+(0,-0.2)$) -- node[below,font=\scriptsize]{$v_\beta$} ($(rot.west)+(0,-0.2)$);
+        \draw[arr] (rot.south) -- node[right,font=\scriptsize]{$v_q$} (pi.north);
+        \draw[arr] (pi.west) -| node[pos=0.25,below,font=\scriptsize]{$\hat{\omega}, \hat{\theta}$} (sogi.south);
+        \draw[arr] (pi.east) -- ++(0.6,0) node[right,font=\scriptsize]{$\hat{\theta}$};
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =============================================================================
+\section{Grid-Following (GFL) Cascaded Control}
+% =============================================================================
+
+\begin{frame}{Current Controller: Governing Equations in $abc$ and $dq0$}
+  \vspace{-0.5em}
+  \begin{columns}[T]
+    \begin{column}{0.56\textwidth}
+      \begin{itemize}\scriptsize
+        \item A VSC modulates terminal voltage $E_{abc}(t)$; current $I_{abc}(t)$ is governed by KVL across the filter $(L, R)$:
+          \[
+            E_{abc}(t) - V_{abc}(t) = L \frac{dI_{abc}(t)}{dt} + R I_{abc}(t)
+          \]
+        \item Apply $I_{abc} = T_p^{-1}(\theta) I_{dq0}$ with $\frac{d\theta}{dt} = \omega$ and use the product rule:
+          \[
+            T_p(\theta)\frac{d}{dt}\!\left(T_p^{-1}(\theta)I_{dq0}\right) = \frac{dI_{dq0}}{dt} + \begin{bmatrix}0 & -\omega & 0\\ \omega & 0 & 0\\ 0 & 0 & 0\end{bmatrix} I_{dq0}
+          \]
+        \item \textbf{Exact $dq$ plant equations:}
+          \begin{align*}
+            E_d(t) &= L\frac{dI_d}{dt} + R I_d - \omega L I_q + V_d(t) \\
+            E_q(t) &= L\frac{dI_q}{dt} + R I_q + \omega L I_d + V_q(t)
+          \end{align*}
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \centering
+      \textbf{Single-Phase Equivalent AC Circuit:}\\[0.3em]
+      \includegraphics[width=0.92\textwidth,keepaspectratio]{vsc_ac.pdf}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Decoupled $dq$ Inner Current Control Loop}
+  \vspace{-0.5em}
+  \begin{columns}[T]
+    \begin{column}{0.54\textwidth}
+      {\scriptsize Define virtual PI outputs $u_d, u_q$ and cancel cross-coupling + grid voltage via feedforward:
+      \begin{align*}
+        E_d^*(t) &= \color{teal}\underbrace{u_d(t)}_{\text{PI on } I_d^* - I_d}\color{black} - \color{blue}\underbrace{\omega L I_q(t)}_{\text{decoupling}}\color{black} + \color{blue}\underbrace{V_d(t)}_{\text{feedforward}} \\
+        E_q^*(t) &= \color{teal}\underbrace{u_q(t)}_{\text{PI on } I_q^* - I_q}\color{black} + \color{blue}\underbrace{\omega L I_d(t)}_{\text{decoupling}}\color{black} + \color{blue}\underbrace{V_q(t)}_{\text{feedforward}}
+      \end{align*}
+      \vspace{-0.6em}
+      \[
+        u_d(t) = K_p\big(I_d^* - I_d\big) + K_i \int \big(I_d^* - I_d\big)\,dt
+      \]
+      Decoupled plant: $G_{\text{plant}}(s) = \frac{I_d(s)}{u_d(s)} = \frac{1}{Ls + R}$.}
+      \begin{block}{Pole-Zero Cancellation Tuning}
+        \scriptsize Choose $K_p = \frac{L}{\tau_i}$, $K_i = \frac{R}{\tau_i}$ ($\tau_i \gg T_{\text{sw}}$): $\;\frac{I_d(s)}{I_d^*(s)} = \frac{1}{\tau_i s + 1}$
+      \end{block}
+    \end{column}
+    \begin{column}{0.44\textwidth}
+      \centering
+      \begin{tikzpicture}[
+        scale=0.84, transform shape,
+        block/.style={draw, rectangle, minimum height=0.52cm, minimum width=0.85cm, align=center, font=\scriptsize, fill=teal!8},
+        sum/.style={draw, circle, inner sep=0.5pt, minimum size=0.38cm, font=\scriptsize},
+        arr/.style={-{Stealth[length=1.8mm]}, thick}
+      ]
+        \node (idref) at (0,1.1) {\scriptsize $I_d^*$};
+        \node[sum, right=0.3cm of idref] (sd) {$\Sigma$};
+        \node[block, right=0.35cm of sd] (pid) {PI};
+        \node[sum, right=0.5cm of pid] (sd2) {$+$};
+        \node[above=0.35cm of sd2, font=\scriptsize, blue!80!black] (ffd) {$V_d - \omega L I_q$};
+        \node[right=0.35cm of sd2, font=\scriptsize] (ed) {$E_d^*$};
+
+        \node (iqref) at (0,-0.3) {\scriptsize $I_q^*$};
+        \node[sum, right=0.3cm of iqref] (sq) {$\Sigma$};
+        \node[block, right=0.35cm of sq] (piq) {PI};
+        \node[sum, right=0.5cm of piq] (sq2) {$+$};
+        \node[below=0.35cm of sq2, font=\scriptsize, blue!80!black] (ffq) {$V_q + \omega L I_d$};
+        \node[right=0.35cm of sq2, font=\scriptsize] (eq) {$E_q^*$};
+
+        \draw[arr] (idref) -- (sd);
+        \draw[arr] (sd) -- (pid);
+        \draw[arr] (pid) -- node[above,font=\scriptsize]{$u_d$} (sd2);
+        \draw[arr, blue!80!black] (ffd) -- (sd2);
+        \draw[arr] (sd2) -- (ed);
+
+        \draw[arr] (iqref) -- (sq);
+        \draw[arr] (sq) -- (piq);
+        \draw[arr] (piq) -- node[above,font=\scriptsize]{$u_q$} (sq2);
+        \draw[arr, blue!80!black] (ffq) -- (sq2);
+        \draw[arr] (sq2) -- (eq);
+      \end{tikzpicture}
+      \vspace{0.3em}
+      \begin{exampleblock}{Worked Example}
+        \scriptsize Given $L=\SI{2}{mH}$, $R=\SI{0.1}{\ohm}$, $f_{\text{sw}}=\SI{20}{kHz}$ ($T_{\text{sw}}=\SI{50}{\micro s}$). Pick $\tau_i = \SI{1}{ms}$ ($20\,T_{\text{sw}}$):
+        \[
+          K_p = \frac{2\times 10^{-3}}{10^{-3}} = \SI{2}{\ohm}, \quad
+          K_i = \frac{0.1}{10^{-3}} = \SI{100}{\ohm/s}
+        \]
+      \end{exampleblock}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Outer GFL Control Loops: $PQ$ Regulation, $V_{\text{dc}}$ \& Battery CC-CV}
+  \vspace{-0.5em}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \begin{block}{1. Power ($PQ$) \& DC-Link Regulation}
+        \begin{itemize}\scriptsize
+          \item \textbf{Power reference $\to$ Current reference} ($V_q=0$):
+            \[
+              I_d^* = \frac{2}{3}\frac{P^*}{V_d}, \qquad I_q^* = -\frac{2}{3}\frac{Q^*}{V_d}
+            \]
+            \item \textbf{DC-link voltage loop (two-stage PV or Lecture 5 AFE):}
+              \[
+                \frac{1}{2}C_{\text{dc}}\frac{d(V_{\text{dc}}^2)}{dt} = P_{\text{dc}} - P_{\text{ac}} - P_{\text{loss}}
+              \]
+              Outer PI on $(V_{\text{dc}}^2 - (V_{\text{dc}}^*)^2)$ outputs $P^*$ so PV power is exported (or grid power is rectified in AFE mode!).
+        \end{itemize}
+      \end{block}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{block}{2. Battery CC-CV Outer Loop (Typhoon-HIL Lab)}
+        \begin{itemize}\scriptsize
+          \item In B37, the Victron MultiPlus takes a power reference $P_{\text{ref}}$ in GFL mode.
+          \item \textbf{CC Mode ($V_{\text{bat}} < \SI{14.4}{V}$):} Regulate battery charging current $I_{\text{bat}} \to I_{\text{ref}}$ (near-constant charging power).
+          \item \textbf{CV Mode ($V_{\text{bat}} \ge \SI{14.4}{V}$):} Switch via $\min(\cdot)$ selector to regulate $V_{\text{bat}} \to \SI{14.4}{V}$ using a PI controller driving $P_{\text{ref}}$; current tapers to zero as $\text{SoC} \to 100\%$.
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+  \vspace{0.2em}
+  \centering\scriptsize \textbf{Time-scale separation:} Inner current loop ($\sim\SI{1}{ms}$) $\ll$ Outer $V_{\text{dc}}$/$PQ$/CC-CV loop ($\sim 20\text{--}\SI{100}{ms}$) $\ll$ Secondary optimization ($\sim\SI{1}{s}$).
+\end{frame}
+
+% =============================================================================
+\section{Summary \& References}
+% =============================================================================
+
+\begin{frame}{Key Takeaways}
+  \begin{itemize}\small
+    \item \textbf{VSCs} maintain constant DC-link polarity and require $V_{\text{dc}} \ge \hat{V}_{\text{ac}}$ ($1\phi$ full-bridge) or $\hat{V}_{\text{LL}}$ ($3\phi$ SVPWM) to avoid uncontrolled body-diode conduction.
+    \item \textbf{LCL filters} achieve \SI{-60}{dB/dec} harmonic attenuation with smaller inductors, requiring attention to resonance damping.
+    \item \textbf{Clarke \& Park ($dq0$)} convert balanced AC sinusoids into DC quantities, enabling zero-steady-state-error PI current control and decoupled $P, Q$ regulation.
+    \item \textbf{Synchronization (SRF-PLL / SOGI-PLL)} locks the rotating $d$-axis to grid voltage ($V_q = 0$).
+    \item \textbf{GFL cascaded control} pairs a fast inner decoupled $dq$ current loop with slower outer $PQ$, $V_{\text{dc}}$, or battery CC-CV loops.
+    \item \emph{Next lecture (Lecture 7):} How do inverters form voltage, share power via AC/DC droop, island cleanly, and resynchronize? $\rightarrow$ \textbf{Grid-Forming, Multi-Device Coordination \& Transitions!}
+  \end{itemize}
+  \vspace{0.2em}
+  {\footnotesize \textbf{Hands-on:} \texttt{notebooks/01\_power\_electronics\_waveforms.ipynb} \& \texttt{examples/mod2\_inverter\_control\_demo.py}.}
+\end{frame}
+
+\begin{frame}{References}
+  \footnotesize
+  \begin{enumerate}
+    \item Mohan, N., Undeland, T. M., \& Robbins, W. P. (2002). \emph{Power Electronics: Converters, Applications, and Design} (3rd ed.). John Wiley \& Sons.
+    \item Yazdani, A., \& Iravani, R. (2010). \emph{Voltage-Sourced Converters in Power Systems: Modeling, Control, and Applications}. Wiley. \url{https://doi.org/10.1002/9780470551578}
+    \item Rocabert, J., Luna, A., Blaabjerg, F., \& Rodríguez, P. (2012). Control of Power Converters in AC Microgrids. \emph{IEEE Transactions on Power Electronics}, 27(11), 4734--4749. \url{https://doi.org/10.1109/TPEL.2012.2199334}
+    \item Teodorescu, R., Liserre, M., \& Rodríguez, P. (2011). \emph{Grid Converters for Photovoltaic and Wind Power Systems}. Wiley-IEEE Press.
+  \end{enumerate}
+\end{frame}

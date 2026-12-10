@@ -1,0 +1,31 @@
+\begin{circuitikz}[scale=0.68, transform shape, american]
+  % DC bus
+  \draw (0,0) to[V, l=$V_{\mathrm{dc}}$] (0,4.6);
+  \draw (0,4.6) -- (4.6,4.6);
+  \draw (0,0) -- (4.6,0);
+  \draw (1.1,4.6) to[C, l=$C_{\mathrm{dc}}$, color=tOrange] (1.1,0);
+
+  % Leg A
+  \coordinate (Atop) at (2.4,4.6);
+  \coordinate (Amid) at (2.4,2.3);
+  \coordinate (Abot) at (2.4,0);
+  \draw (Atop) -- ++(0,-0.6) node[npn, bodydiode, anchor=C, name=q1]{} node[left]{\scriptsize $Q_1$};
+  \draw (q1.E) -- (Amid);
+  \draw (Amid) -- ++(0,-0.6) node[npn, bodydiode, anchor=C, name=q2]{} node[left]{\scriptsize $Q_2$};
+  \draw (q2.E) -- (Abot);
+
+  % Leg B
+  \coordinate (Btop) at (4.6,4.6);
+  \coordinate (Bmid) at (4.6,2.3);
+  \coordinate (Bbot) at (4.6,0);
+  \draw (Btop) -- ++(0,-0.6) node[npn, bodydiode, anchor=C, name=q3]{} node[left]{\scriptsize $Q_3$};
+  \draw (q3.E) -- (Bmid);
+  \draw (Bmid) -- ++(0,-0.6) node[npn, bodydiode, anchor=C, name=q4]{} node[left]{\scriptsize $Q_4$};
+  \draw (q4.E) -- (Bbot);
+
+  % Output LC filter + AC load/grid
+  \draw (Amid) to[L, l=$L_f$, color=tGreenBlue] (6.8,2.3) coordinate(outp) to[short, -o] (7.6,2.3);
+  \draw (Bmid) to[short] (5.5,2.3) -- (5.5,1.1) -- (7.6,1.1);
+  \draw (outp) to[C, l=$C_f$, color=tOrange] (6.8,1.1);
+  \draw (7.6,2.3) to[open, v=$v_{\mathrm{ac}}$] (7.6,1.1);
+\end{circuitikz}

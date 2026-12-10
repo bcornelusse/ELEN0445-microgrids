@@ -1,0 +1,29 @@
+\begin{circuitikz}[scale=0.66, transform shape, american]
+  % 3-phase source on left
+  \coordinate (n0) at (-1.5, 2.2);
+  \draw (n0) to[sV] (-0.3, 3.6) -- (0.8, 3.6) coordinate(A);
+  \draw (n0) to[sV] (-0.3, 2.2) -- (1.8, 2.2) coordinate(B);
+  \draw (n0) to[sV] (-0.3, 0.8) -- (2.8, 0.8) coordinate(C);
+  \node[left, font=\scriptsize] at (-1.5, 2.2) {$3\phi$};
+
+  % DC rails
+  \coordinate (Ptop) at (0.8, 4.9);
+  \coordinate (Pbot) at (0.8, -0.5);
+  \draw[thick] (Ptop) -- (5.8, 4.9);
+  \draw[thick] (Pbot) -- (5.8, -0.5);
+
+  % Leg A
+  \draw (A) to[D, l=$D_1$, color=tGreenBlue] (0.8, 4.9);
+  \draw (0.8, -0.5) to[D, l=$D_4$, color=tGreenBlue] (A);
+  % Leg B
+  \draw (B) to[D, l=$D_3$, color=tGreenBlue] (1.8, 4.9);
+  \draw (1.8, -0.5) to[D, l=$D_6$, color=tGreenBlue] (B);
+  % Leg C
+  \draw (C) to[D, l=$D_5$, color=tGreenBlue] (2.8, 4.9);
+  \draw (2.8, -0.5) to[D, l=$D_2$, color=tGreenBlue] (C);
+
+  % Capacitor + Load + Output terminals
+  \draw (3.8, 4.9) to[C, l_=$C_{\mathrm{dc}}$, color=tOrange] (3.8, -0.5);
+  \draw (4.9, 4.9) to[R, l_=$R_{\mathrm{load}}$] (4.9, -0.5);
+  \draw (5.8, 4.9) to[open, v=$V_{\mathrm{dc}}$, o-o] (5.8, -0.5);
+\end{circuitikz}

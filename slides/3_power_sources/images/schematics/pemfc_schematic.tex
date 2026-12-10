@@ -1,0 +1,32 @@
+\begin{tikzpicture}[>=Stealth, font=\sffamily]
+  % Anode compartment
+  \fill[tGreenBlueLight!18] (-2.6, -1.6) rectangle (-0.45, 1.6);
+  \draw[thick, tGreenBlue] (-2.6, -1.6) rectangle (-0.45, 1.6);
+  \node[font=\scriptsize\bfseries, text=tGreenBlue] at (-1.52, 1.30) {Anode (Pt)};
+  \node[font=\tiny, align=center] at (-1.52, -1.15) {$\mathrm{H}_2 \to 2\mathrm{H}^+ + 2e^-$};
+
+  % Nafion PEM Membrane
+  \fill[tYellowOrange!25] (-0.45, -1.6) rectangle (0.45, 1.6);
+  \draw[thick, tOrange!90!black] (-0.45, -1.6) rectangle (0.45, 1.6);
+  \node[font=\scriptsize\bfseries, rotate=90, text=tOrange!90!black] at (0, -0.55) {PEM (Nafion)};
+
+  % Cathode compartment
+  \fill[tOrange!12] (0.45, -1.6) rectangle (2.6, 1.6);
+  \draw[thick, tOrange!90!black] (0.45, -1.6) rectangle (2.6, 1.6);
+  \node[font=\scriptsize\bfseries, text=tOrange!90!black] at (1.52, 1.30) {Cathode (Pt)};
+  \node[font=\tiny, align=center] at (1.52, -1.15) {$\frac{1}{2}\mathrm{O}_2 + 2\mathrm{H}^+ + 2e^-$\\$\to \mathrm{H}_2\mathrm{O} + \text{Heat}$};
+
+  % H2 and O2 flows
+  \draw[->, very thick, tGreenBlue] (-3.5, 0.45) -- (-2.6, 0.45) node[midway, above, font=\scriptsize\bfseries]{$\mathrm{H}_2$};
+  \draw[->, very thick, tOrange!90!black] (3.5, 0.45) -- (2.6, 0.45) node[midway, above, font=\scriptsize\bfseries]{$\mathrm{O}_2$ / Air};
+  \draw[->, very thick, myRed] (2.6, -0.35) -- (3.6, -0.35) node[midway, below, font=\scriptsize\bfseries]{$\mathrm{H}_2\mathrm{O}$};
+
+  % Proton flow across membrane (high enough to clear vertical PEM label)
+  \draw[->, very thick, tOrange!90!black] (-0.95, 0.65) -- (0.95, 0.65) node[midway, above, font=\scriptsize\bfseries]{$2\mathrm{H}^+$};
+
+  % External electron circuit + Load / DC-DC
+  \draw[very thick, tDarkBg] (-1.52, 1.6) -- (-1.52, 2.35) -- (1.52, 2.35) -- (1.52, 1.6);
+  \node[draw=tDarkBg, fill=white, thick, rounded corners=3pt, font=\scriptsize\bfseries, inner sep=3pt]
+    at (0, 2.35) {DC--DC Step-Up + Load};
+  \draw[->, thick, myRed] (-0.9, 2.65) -- (-0.3, 2.65) node[midway, above, font=\tiny]{$2e^-$};
+\end{tikzpicture}

@@ -1,0 +1,914 @@
+%--------------------------------------
+% Create title frame
+\titleframe
+
+%--------------------------------------
+\begin{frame}{Learning objectives}
+  \begin{block}{By the end of this lecture, you will be able to:}
+    \begin{enumerate}\small
+      \item \textbf{Position} storage technologies on the power--energy map and match them to microgrid services.
+      \item \textbf{Explain} how lead-acid, Li-ion, flow batteries and supercapacitors work, and what limits them.
+      \item \textbf{Use} the key battery quantities: capacity, SoC, DoD, C-rate, efficiency, state of health.
+      \item \textbf{Choose} a battery model (energy tank vs.\ equivalent circuit) suited to sizing, planning or control.
+      \item \textbf{Account} for degradation, charging strategy and SoC estimation when operating storage.
+    \end{enumerate}
+  \end{block}
+\end{frame}
+
+\begin{frame}{Overview}
+  \setbeamertemplate{section in toc}[sections numbered]
+  \tableofcontents
+\end{frame}
+
+%==============================================================================
+\section{Why storage in microgrids?}
+%==============================================================================
+
+\begin{frame}{Storage = moving energy in time}
+  \begin{columns}[T]
+    \begin{column}{0.52\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{axis}[width=7.6cm, height=4.7cm, xmin=0, xmax=24, ymin=0, ymax=5.6,
+            xtick={0,6,12,18,24}, xlabel={hour of the day}, ylabel={power [kW]},
+            axis lines=left, label style={font=\scriptsize}, tick label style={font=\scriptsize},
+            samples=200, domain=0:24]
+          \addplot[name path=pv, very thick, tYellowOrange] {5*exp(-((x-13)/3)^2)};
+          \addplot[name path=load, very thick, tSec] {1.2 + 1.0*exp(-((x-8)/1.5)^2) + 2.2*exp(-((x-19.5)/2)^2)};
+          \addplot[draw=none] fill between[of=pv and load, split,
+            every segment no 0/.style={fill=myRed, opacity=0.20},
+            every segment no 1/.style={fill=green!60!black, opacity=0.30},
+            every segment no 2/.style={fill=myRed, opacity=0.20}];
+          \node[font=\scriptsize\bfseries, green!40!black] at (axis cs:13,3.0) {charge};
+          \node[font=\scriptsize\bfseries, myRed] at (axis cs:20.5,1.0) {discharge};
+          \node[font=\scriptsize, tYellowOrange!80!black] at (axis cs:13,5.35) {PV};
+          \node[font=\scriptsize, tSec] at (axis cs:4,1.55) {load};
+        \end{axis}
+      \end{tikzpicture}\\[0.2em]
+      {\small Round-trip efficiency: $\displaystyle \eta = \frac{E_{\text{out}}}{E_{\text{in}}} < 1$}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \textbf{What storage does for a microgrid}\\[0.4em]
+      \small
+      \begin{tabular}{@{}c@{\hspace{0.6em}}>{\raggedright\arraybackslash}p{0.82\linewidth}@{}}
+        \textcolor{tYellowOrange}{\faSun}     & \textbf{Time-shift} PV/wind surplus to the evening \\[0.3em]
+        \textcolor{tSec}{\faChartLine}        & \textbf{Peak shaving} \& tariff arbitrage \\[0.3em]
+        \textcolor{tAccent}{\faWaveSquare}    & \textbf{Frequency / voltage support}, grid forming \\[0.3em]
+        \textcolor{myRed}{\faPlug}            & \textbf{Backup}, islanding, black start \\[0.3em]
+        \textcolor{gray}{\faGasPump}          & \textbf{Fewer diesel hours}, less curtailment
+      \end{tabular}\\[0.6em]
+      \keymsg{Each service needs a different \textbf{power/energy ratio}\\ $\Rightarrow$ many technologies.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%--------------------------------------
+\begin{frame}{The technology landscape}
+  \centering
+  \begin{tikzpicture}[
+      root/.style={rounded corners=3pt, fill=tAccent, text=white, font=\small\bfseries, minimum width=4cm, minimum height=0.65cm},
+      cat/.style={rounded corners=3pt, fill=tSec, text=white, font=\small\bfseries, minimum width=2.55cm, minimum height=0.9cm, align=center},
+      tech/.style={font=\footnotesize, align=center, text width=2.5cm, anchor=north},
+      form/.style={font=\scriptsize\itshape, text=gray, align=center}]
+    \node[root] (r) at (5.6,1.6) {Electricity storage};
+    \foreach \x/\n/\ic/\t in {0/ec/\faCarBattery/Electro-\\chemical, 2.8/el/\faBolt/Electrical, 5.6/me/\faIcon{sync-alt}/Mechanical, 8.4/ch/\faAtom/Chemical, 11.2/th/\faThermometerHalf/Thermal}{
+      \node[cat] (\n) at (\x,0) {\ic\ \t};
+      \draw[-Stealth, thick, tGrey] (r.south) -- (\n.north);
+    }
+    \node[tech] at ($(ec.south)+(0,-0.15)$) {\textcolor{tAccent}{\textbf{Lead-acid}}\\ \textcolor{tAccent}{\textbf{Li-ion}}\\ Na-ion\\ \textcolor{tAccent}{\textbf{Flow batteries}}};
+    \node[tech] at ($(el.south)+(0,-0.15)$) {Capacitors\\ \textcolor{tAccent}{\textbf{Supercapacitors}}\\ SMES};
+    \node[tech] at ($(me.south)+(0,-0.15)$) {\textcolor{tAccent}{\textbf{Flywheels}}\\ Pumped hydro\\ Compressed air};
+    \node[tech] at ($(ch.south)+(0,-0.15)$) {\textcolor{tAccent}{\textbf{Hydrogen}}\\ {\scriptsize(electrolyser + tank + fuel cell)}\\ e-fuels};
+    \node[tech] at ($(th.south)+(0,-0.15)$) {Hot water, PCM\\ Building inertia\\ Pumped heat};
+    \foreach \n/\f in {ec/ions \& redox, el/electric / magnetic field, me/{kinetic, potential, pressure}, ch/chemical bonds, th/heat}{
+      \node[form] at ($(\n.south)+(0,-2.15)$) {\f};
+    }
+  \end{tikzpicture}\\[0.6em]
+  {\footnotesize \textcolor{tAccent}{\textbf{Orange}}: discussed in this lecture.
+  Note: a fuel cell is a \emph{converter}; the storage is the H$_2$ tank.}
+\end{frame}
+
+%--------------------------------------
+\begin{frame}{Power vs.\ energy: the Ragone plot}
+  \begin{columns}[c]
+    \begin{column}{0.56\textwidth}
+      \includegraphics[width=\textwidth]{images/power_vs_energy.jpg}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \small
+      \begin{itemize}
+        \item \textbf{x}: specific energy [Wh/kg] $\to$ \emph{how long}
+        \item \textbf{y}: specific power [W/kg] $\to$ \emph{how fast}
+        \item Both axes are \textbf{logarithmic}!
+        \item Diagonal $\sim$ discharge time $= E/P$
+      \end{itemize}
+      \vspace{0.5em}
+      \keymsg{\textbf{High $P/E$} (supercaps, flywheels): fast transients, compensate slow sources.\\
+      \textbf{Low $P/E$} (batteries, H$_2$): energy shifting.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%--------------------------------------
+\begin{frame}{Which technology for which service?}
+  \centering
+  \begin{tikzpicture}
+    \begin{loglogaxis}[width=11cm, height=6.1cm, clip=false,
+        xmin=1, xmax=3e6, ymin=0.1, ymax=3e7,
+        xtick={1,1e3,1e6}, xticklabels={1 kW, 1 MW, 1 GW},
+        ytick={1,60,3600,86400,2.6e6}, yticklabels={1 s, 1 min, 1 h, 1 day, 1 month},
+        xlabel={rated power}, ylabel={discharge time at rated power},
+        label style={font=\scriptsize}, tick label style={font=\scriptsize},
+        grid=major, grid style={gray!20}, axis on top]
+      % microgrid range
+      \fill[tGrey!35] (axis cs:5,0.1) rectangle (axis cs:2e4,3e7);
+      \node[font=\scriptsize\bfseries, text=gray, anchor=north] at (axis cs:300,2e7) {typical microgrids};
+      % technologies (x: kW, y: s)
+      \draw[fill=green!40, fill opacity=0.45, draw=green!50!black, rounded corners] (axis cs:1,1e5) rectangle (axis cs:1e6,1e7);
+      \draw[fill=blue!30, fill opacity=0.5, draw=blue!60!black, rounded corners] (axis cs:1e5,1.4e4) rectangle (axis cs:3e6,3e5);
+      \draw[fill=brown!40, fill opacity=0.5, draw=brown!70!black, rounded corners] (axis cs:1e4,3600) rectangle (axis cs:1e6,1e5);
+      \draw[fill=myRed!40, fill opacity=0.45, draw=myRed, rounded corners] (axis cs:1,600) rectangle (axis cs:1e6,3e4);
+      \draw[fill=violet!40, fill opacity=0.45, draw=violet, rounded corners] (axis cs:10,7200) rectangle (axis cs:2e5,4.3e4);
+      \draw[fill=tAccent!50, fill opacity=0.5, draw=tAccent, rounded corners] (axis cs:5,8) rectangle (axis cs:2e4,900);
+      \draw[fill=tPrim!40, fill opacity=0.5, draw=tPrim, rounded corners] (axis cs:1,0.5) rectangle (axis cs:3e3,40);
+      \draw[fill=tSec!60, fill opacity=0.5, draw=tSec, rounded corners] (axis cs:100,0.15) rectangle (axis cs:1e4,10);
+      \tikzset{lab/.style={font=\scriptsize, fill=white, fill opacity=0.75, text opacity=1, inner sep=1pt, rounded corners=1pt}}
+      \node[lab] at (axis cs:6000,0.45) {SMES};
+      \node[lab] at (axis cs:7,2) {Supercaps};
+      \node[lab] at (axis cs:4000,150) {Flywheels};
+      \node[lab, font=\scriptsize\bfseries] at (axis cs:30,2500) {Li-ion, lead-acid};
+      \node[lab] at (axis cs:3e3,2.2e4) {Flow};
+      \node[lab] at (axis cs:4e4,6.5e4) {CAES};
+      \node[lab] at (axis cs:1.6e6,1.2e5) {PHS};
+      \node[lab, font=\scriptsize\bfseries] at (axis cs:300,1.5e6) {Hydrogen};
+      % service bands
+      \draw[decorate, decoration={brace, amplitude=4pt, mirror}, thick, tSec] (axis cs:5e6,0.12) -- (axis cs:5e6,55);
+      \node[font=\scriptsize, tSec, anchor=west, align=left] at (axis cs:7e6,2.5) {Power\\ quality};
+      \draw[decorate, decoration={brace, amplitude=4pt, mirror}, thick, tSec] (axis cs:5e6,65) -- (axis cs:5e6,3300);
+      \node[font=\scriptsize, tSec, anchor=west, align=left] at (axis cs:7e6,460) {Bridging};
+      \draw[decorate, decoration={brace, amplitude=4pt, mirror}, thick, tSec] (axis cs:5e6,3900) -- (axis cs:5e6,2.8e7);
+      \node[font=\scriptsize, tSec, anchor=west, align=left] at (axis cs:7e6,3e5) {Energy\\ management};
+    \end{loglogaxis}
+  \end{tikzpicture}
+  \vspace{-0.3em}
+  {\scriptsize Indicative ranges.}
+\end{frame}
+
+%==============================================================================
+\section{Battery fundamentals}
+%==============================================================================
+
+\begin{frame}{Anatomy of an electrochemical cell}
+  \begin{columns}[c]
+    \begin{column}{0.46\textwidth}
+      \centering
+      \begin{tikzpicture}[font=\scriptsize, scale=0.95]
+        \fill[tPrim!12] (0,0) rectangle (5,3.2);
+        \fill[gray!55] (0.3,0.2) rectangle (1.1,3.7);
+        \fill[myRed!45] (3.9,0.2) rectangle (4.7,3.7);
+        \draw[thick] (0,3.2) -- (0,0) -- (5,0) -- (5,3.2);
+        \draw[dashed, very thick, gray] (2.5,0.1) -- (2.5,3.1);
+        \node[rotate=90] at (0.7,1.7) {\textbf{anode} ($-$)};
+        \node[rotate=90] at (4.3,1.7) {\textbf{cathode} ($+$)};
+        \node[align=center] at (2.5,-0.3) {separator};
+        \node[align=center, tSec] at (3.2,0.35) {electrolyte};
+        % ions
+        \foreach \p in {(1.6,2.6),(2.0,0.9),(3.0,2.75),(3.5,1.1),(2.0,2.3)}{
+          \draw[fill=tAccent!60] \p circle (0.13); \node[font=\tiny] at \p {$+$};}
+        \draw[-Stealth, very thick, tAccent] (1.4,1.75) -- (3.6,1.75) node[pos=0.5, above, font=\scriptsize] {ions};
+        % external circuit
+        \draw[thick] (0.7,3.7) -- (0.7,4.6) -- (2.0,4.6);
+        \draw[thick] (3.0,4.6) -- (4.3,4.6) -- (4.3,3.7);
+        \draw[thick, fill=white] (2.0,4.35) rectangle (3.0,4.85);
+        \node at (2.5,4.6) {load};
+        \draw[-Stealth, very thick, tSec] (0.9,5.05) -- (4.1,5.05) node[midway, above] {electrons $e^-$};
+        \node[font=\scriptsize\itshape, gray] at (2.5,5.65) {(discharge)};
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.52\textwidth}
+      \small
+      \begin{itemize}\setlength{\itemsep}{2pt}
+        \item \textbf{Electrolyte} conducts ions, \emph{not} electrons $\Rightarrow$ electrons must flow through the load.
+        \item \textbf{Separator}: avoids internal short circuit.
+        \item Names refer to discharge: cathode = $+$ electrode.
+        \item \textbf{Voltage} set by the chemistry\\
+          {\footnotesize Pb-acid 2.0\,V \quad LFP 3.2\,V \quad NMC 3.7\,V}
+        \item \textbf{Capacity \& max.\ current} set by electrode area / mass.
+        \item \textbf{Series} $\uparrow V$, \textbf{parallel} $\uparrow$ Ah\\
+          {\footnotesize e.g.\ 12\,V lead-acid = $6 \times 2$\,V cells.}
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%--------------------------------------
+\begin{frame}{Why does the voltage depend on the state of charge?}
+  \begin{columns}[c]
+    \begin{column}{0.5\textwidth}
+      \textbf{Nernst equation} (open-circuit voltage)
+      \[
+        E = E^{0} - \frac{R T}{n F} \ln Q
+      \]
+      \vspace{-0.6em}
+      \begin{itemize}\footnotesize\setlength{\itemsep}{1pt}
+        \item $E^{0}$: standard potential [V] (chemistry)
+        \item $n$: electrons per reaction, $F$: Faraday constant
+        \item $Q$: reaction quotient $=$ products / reactants activities $\Rightarrow$ \textbf{SoC}
+        \item $T$: temperature [K]
+      \end{itemize}
+      \vspace{0.3em}
+      \keymsg{Flat middle plateau $\Rightarrow$ voltage alone is a \textbf{poor SoC indicator} (worst for LFP).}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{axis}[width=6.6cm, height=5cm, xmin=0, xmax=1, ymin=-4.5, ymax=4.5,
+            xlabel={state of charge}, ylabel={$(E-E^0)\,/\,(RT/nF)$},
+            axis lines=left, label style={font=\scriptsize}, tick label style={font=\scriptsize},
+            xtick={0,0.5,1}, xticklabels={0\%,50\%,100\%}]
+          \fill[tPrim!15] (axis cs:0.15,-4.5) rectangle (axis cs:0.85,4.5);
+          \addplot[very thick, tSec, samples=200, domain=0.011:0.989] {ln(x/(1-x))};
+          \node[font=\scriptsize, tSec] at (axis cs:0.5,1.2) {plateau};
+          \node[font=\scriptsize, align=center] at (axis cs:0.82,-3) {steep\\ends};
+          \node[font=\scriptsize, align=center] at (axis cs:0.18, 3) {steep\\ends};
+        \end{axis}
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%--------------------------------------
+\begin{frame}{Efficiency: voltage $\times$ coulombic}
+  \begin{columns}[c]
+    \begin{column}{0.5\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{axis}[width=6.8cm, height=5cm, xmin=0, xmax=1, ymin=2.85, ymax=3.75,
+            xlabel={state of charge}, ylabel={cell voltage [V]},
+            axis lines=left, label style={font=\scriptsize}, tick label style={font=\scriptsize},
+            xtick={0,0.5,1}, xticklabels={0\%,50\%,100\%}, samples=120, domain=0.03:0.97]
+          \addplot[name path=ch, very thick, myRed]  {3.27 + 0.35*(x-0.5) + 0.04*ln(x/(1-x)) + 0.13};
+          \addplot[dashed, thick, black]            {3.27 + 0.35*(x-0.5) + 0.04*ln(x/(1-x))};
+          \addplot[name path=dis, very thick, tSec] {3.27 + 0.35*(x-0.5) + 0.04*ln(x/(1-x)) - 0.13};
+          \addplot[fill=tAccent, opacity=0.18] fill between[of=ch and dis];
+          \node[font=\scriptsize, myRed] at (axis cs:0.3,3.55) {charge: $v = e_0 + R\,i$};
+          \node[font=\scriptsize] at (axis cs:0.75,3.17) {OCV $e_0$};
+          \node[font=\scriptsize, tSec] at (axis cs:0.6,2.98) {discharge: $v = e_0 - R\,i$};
+        \end{axis}
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \[
+        \eta = \underbrace{\frac{\bar v_{\text{dis}}}{\bar v_{\text{ch}}}}_{\eta_V}\;
+               \underbrace{\frac{Q_{\text{out}}}{Q_{\text{in}}}}_{\eta_C}
+      \]
+      \begin{itemize}\footnotesize\setlength{\itemsep}{1pt}
+        \item $\eta_V$: resistive \& polarisation losses $\Rightarrow$ \textbf{decreases with current}
+        \item $\eta_C$: charge lost in side reactions (gassing, \dots)
+      \end{itemize}
+      {\footnotesize
+      \begin{tabular}{@{}lccc@{}}
+        \toprule
+                   & $\eta_V$ & $\eta_C$ & $\eta$ \\
+        \midrule
+        Lead-acid (VRLA) & 88\% & 92\% & $\approx$ 80\% \\
+        Li-ion     & 90--95\% & $\approx$ 99\% & 85--95\% \\
+        \bottomrule
+      \end{tabular}\\[0.2em]
+      {\scriptsize DC--DC values. With converters (AC--AC), Li-ion: 80--88\%.}}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%==============================================================================
+\section{Lead-acid batteries}
+%==============================================================================
+
+\begin{frame}{Lead-acid: the veteran}
+  \begin{columns}[c]
+    \begin{column}{0.55\textwidth}
+      \centering
+      {\small
+      $\mathrm{Pb} + \mathrm{PbO_2} + 2\,\mathrm{H_2SO_4}
+      \;\overset{\text{discharge}}{\underset{\text{charge}}{\rightleftharpoons}}\;
+      2\,\mathrm{PbSO_4} + 2\,\mathrm{H_2O}$}\\[0.6em]
+      \raggedright
+      \begin{itemize}\small\setlength{\itemsep}{1pt}
+        \item $(-)$ Pb, $(+)$ PbO$_2$, electrolyte H$_2$SO$_4$ + water
+        \item Both electrodes become PbSO$_4$; acid is consumed\\ $\Rightarrow$ electrolyte density $\approx$ SoC indicator
+      \end{itemize}
+      \vspace{0.4em}
+      \begin{tabular}{@{}l@{\hspace{0.4em}}l@{}}
+        \good & cheap, robust, $\sim$99\% recycled \\
+        \good & handles high surge currents \\
+        \bad  & heavy: 30--40\,Wh/kg \\
+        \bad  & 300--1500 cycles, usable DoD $\lesssim$ 50\% \\
+        \bad  & dislikes staying at partial SoC \\
+      \end{tabular}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \centering
+      \href{https://youtu.be/rhIRD5YVNbs}{\includegraphics[width=\textwidth]{images/video_Lead_1.jpg}}\\
+      {\scriptsize \faYoutube\ Chemical reactions (click)}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%--------------------------------------
+\begin{frame}{What limits lead-acid life? Sulfation}
+  \begin{columns}[T]
+    \begin{column}{0.46\textwidth}
+      \centering
+      \begin{tikzpicture}[font=\scriptsize, node distance=0.35cm,
+          st/.style={rounded corners=3pt, draw=tSec, fill=tSec!10, text width=4.6cm, align=center, minimum height=0.7cm}]
+        \node[st] (a) {Discharge: PbSO$_4$ crystals coat both electrodes};
+        \node[st, below=of a] (b) {Charge: PbSO$_4$ \textbf{not fully} converted back};
+        \node[st, below=of b] (c) {Hard crystals accumulate,\\ acid concentration drops};
+        \node[st, below=of c, draw=myRed, fill=myRed!10] (d) {\textbf{Capacity loss}};
+        \draw[-Stealth, thick] (a) -- (b); \draw[-Stealth, thick] (b) -- (c); \draw[-Stealth, thick] (c) -- (d);
+        \draw[-Stealth, thick, gray] (c.east) -- ++(0.35,0) |- node[pos=0.25, right, align=left] {every\\cycle} (a.east);
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.52\textwidth}
+      \keymsg{\textbf{Rule:} recharge fully after each discharge; keep at \textbf{float voltage} ($\approx$2.25\,V/cell).}\\[0.5em]
+      {\scriptsize
+      \begin{tabularx}{\linewidth}{@{}l*{3}{>{\raggedright\arraybackslash}X}@{}}
+        \toprule
+        & \textbf{Flooded} & \textbf{AGM} {\tiny (VRLA)} & \textbf{Gel} {\tiny (VRLA)} \\
+        \midrule
+        Electrolyte & liquid & in glass mat & gel \\
+        Maintenance & water top-up & none (sealed) & none (sealed) \\
+        Strength    & cheapest & high currents & cycle life, deep discharge \\
+        \bottomrule
+      \end{tabularx}}\\[0.3em]
+      {\tiny VRLA = valve-regulated (sealed): gas escapes only on overcharge or failure. Source: Victron Energy.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%--------------------------------------
+\begin{frame}{Rate--capacity effect (Peukert)}
+  \begin{columns}[c]
+    \begin{column}{0.56\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{semilogxaxis}[width=7.6cm, height=5.4cm, xmin=0.06, xmax=30, ymin=15, ymax=118,
+            xtick={0.0833,0.25,1,5,20}, xticklabels={5\,min,15\,min,1\,h,5\,h,20\,h},
+            xlabel={discharge time (constant current)}, ylabel={usable capacity [\% of C$_{20}$]},
+            label style={font=\scriptsize}, tick label style={font=\scriptsize},
+            grid=major, grid style={gray!20},
+            legend style={font=\scriptsize, at={(0.98,0.03)}, anchor=south east}, mark size=1.5pt]
+          \addplot[thick, tSec, mark=*] coordinates {(20,100) (10,92) (5,85) (3,78) (1,65) (0.5,55) (0.25,42) (0.1667,38) (0.0833,27)};
+          \addplot[thick, tAccent, mark=square*] coordinates {(20,100) (10,87) (5,80) (3,73) (1,61) (0.5,51) (0.25,38) (0.1667,34) (0.0833,24)};
+          \addplot[thick, myRed, mark=triangle*] coordinates {(20,112) (10,100) (5,94) (3,79) (1,63) (0.5,45) (0.25,29) (0.1667,21)};
+          \legend{AGM deep cycle, Gel deep cycle, Gel long life}
+        \end{semilogxaxis}
+      \end{tikzpicture}\\
+      {\scriptsize Victron data, 12\,V; end voltage 10.8\,V ($\geq$3\,h) / 9.6\,V ($\leq$1\,h).}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \small
+      Faster discharge $\Rightarrow$ less usable charge (internal resistance, diffusion limits).\\[0.5em]
+      \textbf{Peukert's law}
+      \[
+        t = H \left(\frac{C}{I\,H}\right)^{k}
+      \]
+      {\footnotesize $C$: rated capacity [Ah] over $H$ hours, $I$: current,\\ $k\approx 1.1$--$1.3$ (lead-acid), $\approx 1.05$ (Li-ion).}\\[0.6em]
+      \keymsg{A ``100\,Ah'' (C$_{20}$) battery delivers only $\approx$ 65\,Ah in 1\,h.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%==============================================================================
+\section{Lithium-ion batteries}
+%==============================================================================
+
+\begin{frame}{Li-ion: the ``rocking-chair'' battery}
+  \begin{columns}[c]
+    \begin{column}{0.47\textwidth}
+      \centering
+      \begin{tikzpicture}[font=\scriptsize, scale=0.95]
+        \fill[tPrim!12] (0,0) rectangle (5,3);
+        \draw[thick] (0,3) -- (0,0) -- (5,0) -- (5,3);
+        % graphite anode (layers)
+        \fill[gray!25] (0.25,0.2) rectangle (1.45,2.8);
+        \foreach \y in {0.45,0.85,...,2.6} \draw[thick, gray!70!black] (0.3,\y) -- (1.4,\y);
+        % metal oxide cathode (lattice)
+        \fill[myRed!20] (3.55,0.2) rectangle (4.75,2.8);
+        \foreach \x in {3.75,4.15,4.55} \foreach \y in {0.45,0.85,...,2.6} \fill[myRed!70!black] (\x,\y) circle (0.06);
+        \draw[dashed, thick, gray] (2.5,0.1) -- (2.5,2.9);
+        % Li ions
+        \foreach \p in {(0.65,1.05),(1.05,1.85),(1.8,2.3),(2.0,0.6),(3.0,2.1),(3.95,2.05),(4.35,0.65)}{
+          \fill[tAccent] \p circle (0.11);}
+        \draw[-Stealth, very thick, tAccent] (1.6,1.4) -- (3.4,1.4);
+        \node[font=\scriptsize\bfseries, tAccent, fill=tPrim!12, inner sep=1pt] at (2.5,1.15) {Li$^+$};
+        \node[align=center] at (0.85,-0.3) {graphite ($-$)};
+        \node[align=center] at (4.15,-0.3) {metal oxide ($+$)};
+        % external circuit
+        \draw[thick] (0.85,2.8) -- (0.85,3.8) -- (2.0,3.8);
+        \draw[thick] (3.0,3.8) -- (4.15,3.8) -- (4.15,2.8);
+        \draw[thick, fill=white] (2.0,3.55) rectangle (3.0,4.05); \node at (2.5,3.8) {load};
+        \draw[-Stealth, very thick, tSec] (1.0,4.25) -- (4.0,4.25) node[midway, above] {$e^-$ (discharge)};
+      \end{tikzpicture}\\[0.3em]
+      {\scriptsize Li$^+$ shuttles between host structures (intercalation):\\ no electrode dissolution, no sulfate build-up.}
+    \end{column}
+    \begin{column}{0.51\textwidth}
+      \footnotesize
+      \begin{tabular}{@{}lcc@{}}
+        \toprule
+                         & \textbf{Lead-acid} & \textbf{Li-ion} \\
+        \midrule
+        Cell voltage     & 2.0\,V      & \textbf{3.2--3.7\,V} \\
+        Specific energy  & 30--40\,Wh/kg & \textbf{90--270\,Wh/kg} \\
+        Coulombic eff.   & $\approx$ 90\% & \textbf{$\approx$ 99\%} \\
+        Usable DoD       & $\lesssim$ 50\% & \textbf{80--100\%} \\
+        Cycle life       & 300--1500 & \textbf{1000--8000} \\
+        Cost / kWh       & \textbf{low} & low and falling \\
+        \bottomrule
+      \end{tabular}\\[0.8em]
+      \keymsg{Lighter, higher efficiency, deeper cycles, much longer life. Higher voltage $\Rightarrow$ fewer cells in series.}\\[0.4em]
+      \centering
+      \href{https://youtu.be/VxMM4g2Sk8U}{\includegraphics[height=1.3cm]{images/e7c418a7-6530-46e7-9e4a-0de0bdcf74a7-18_888_1572_434_391}}\hspace{0.3em}
+      \href{https://youtu.be/PVnQ87Fvsk4}{\includegraphics[height=1.3cm]{images/e7c418a7-6530-46e7-9e4a-0de0bdcf74a7-19_919_1578_411_225}}\\
+      {\scriptsize \faYoutube\ Videos (click)}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%--------------------------------------
+\begin{frame}{Li-ion chemistries: no one-size-fits-all}
+  \centering
+  {\footnotesize
+  \renewcommand{\arraystretch}{1.12}
+  \begin{tabularx}{\textwidth}{@{}l>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X@{}}
+    \toprule
+    & \textbf{NMC} & \textbf{LFP} & \textbf{NCA} & \textbf{LMO} & \textit{Na-ion} \\
+    & {\scriptsize LiNiMnCoO$_2$} & {\scriptsize LiFePO$_4$} & {\scriptsize LiNiCoAlO$_2$} & {\scriptsize LiMn$_2$O$_4$} & {\scriptsize (emerging)} \\
+    \midrule
+    Nominal voltage   & 3.6--3.7\,V & 3.2--3.3\,V & 3.6\,V & 3.7--3.8\,V & $\approx$ 3.1\,V \\
+    Specific energy   & \cellcolor{tSec!20}150--270 & 90--180 & \cellcolor{tSec!20}200--260 & 100--150 & 100--160 \\
+    Cycle life        & 1000--2000 & \cellcolor{tSec!20}3000--8000 & 500--1000 & \cellcolor{myRed!15}300--700 & 2000--5000 \\
+    Thermal runaway   & 210\,°C & \cellcolor{tSec!20}270\,°C & \cellcolor{myRed!15}150\,°C & 250\,°C & \cellcolor{tSec!20}high \\
+    Typical use       & EVs, residential & \textbf{stationary}, buses & EVs & power tools & low-cost, cold \\
+    \bottomrule
+  \end{tabularx}}\\[0.2em]
+  {\scriptsize Specific energy in Wh/kg (cell level). Indicative values; sources: Battery University, manufacturer data.}\\[0.6em]
+  \keymsg{\textbf{Stationary microgrid storage $\approx$ LFP}: safest, longest life, cobalt-free, cheap. Its lower energy density does not matter for a container\ldots\ but its flat voltage curve complicates SoC estimation.}
+\end{frame}
+
+%--------------------------------------
+\begin{frame}{Battery Management System (BMS)}
+  \centering
+  \begin{tikzpicture}[font=\scriptsize,
+      blk/.style={rounded corners=3pt, draw=tSec, thick, fill=tSec!8, align=center, minimum height=0.9cm},
+      sub/.style={rounded corners=2pt, fill=white, draw=tSec!60, align=center, text width=3.4cm, minimum height=0.75cm}]
+    % pack
+    \foreach \i in {0,...,5} \draw[fill=tPrim!30] (0,\i*0.42) rectangle (1.1,\i*0.42+0.34);
+    \node[font=\scriptsize\bfseries, anchor=south] at (0.55,2.55) {cells};
+    % BMS
+    \node[sub] (est) at (5,2.1) {\textbf{State estimation}\\ SoC, SoH, power limits};
+    \node[sub] (pro) at (5,1.05) {\textbf{Protection}\\ $V, I, T$ limits, contactor};
+    \node[sub] (bal) at (5,0.0) {\textbf{Cell balancing}\\ passive / active};
+    \node[draw=tSec, very thick, rounded corners=4pt, fit=(est)(pro)(bal), inner sep=6pt, label={[font=\small\bfseries, tSec]above:BMS}] (bms) {};
+    % EMS
+    \node[blk, text width=2.6cm] (ems) at (10.2,1.0) {\textbf{Inverter / EMS}\\ uses $P_{\max}^{\text{ch}}, P_{\max}^{\text{dis}}$, SoC};
+    % arrows
+    \draw[-Stealth, thick] (1.2,1.6) -- node[above, align=center] {$v_k, i, T_k$\\ measured} (bms.west |- 0,1.6);
+    \draw[-Stealth, thick, myRed] (bms.west |- 0,0.4) -- node[below] {open contactor} (1.2,0.4);
+    \draw[Stealth-Stealth, thick] (bms.east) -- node[above] {CAN / Modbus} (ems.west);
+  \end{tikzpicture}\\[0.8em]
+  \begin{columns}[T]
+    \begin{column}{0.32\textwidth}
+      \footnotesize\textcolor{tSec}{\faEye}\ \textbf{Monitoring}: data for control and user interface.
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \footnotesize\textcolor{myRed}{\faIcon{shield-alt}}\ \textbf{Safety}: never let a cell leave its safe window (overvoltage, temperature).
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \footnotesize\textcolor{tAccent}{\faBalanceScale}\ \textbf{Balancing}: the weakest cell limits the whole string.
+    \end{column}
+  \end{columns}
+  \vspace{0.5em}
+  {\scriptsize Trend: from simple heuristics to electrochemical models solved in real time.}
+\end{frame}
+
+%==============================================================================
+\section{Flow batteries \& alternative storage}
+%==============================================================================
+
+\begin{frame}{Flow batteries: decoupling power and energy}
+  \begin{columns}[c]
+    \begin{column}{0.54\textwidth}
+      \centering
+      \begin{tikzpicture}[font=\scriptsize]
+        % tanks
+        \draw[thick, fill=blue!20, rounded corners=6pt] (0,0) rectangle (1.4,2.6);
+        \draw[thick, fill=violet!25, rounded corners=6pt] (5,0) rectangle (6.4,2.6);
+        \node[align=center] at (0.7,1.3) {negative\\ electrolyte\\ {\tiny V$^{2+}$/V$^{3+}$}};
+        \node[align=center] at (5.7,1.3) {positive\\ electrolyte\\ {\tiny V$^{4+}$/V$^{5+}$}};
+        % stack
+        \draw[thick, fill=gray!15] (2.4,0.5) rectangle (4,2.1);
+        \fill[blue!20] (2.45,0.55) rectangle (3.15,2.05);
+        \fill[violet!25] (3.25,0.55) rectangle (3.95,2.05);
+        \draw[very thick, dashed] (3.2,0.5) -- (3.2,2.1);
+        \node[align=center] at (3.2,2.4) {stack};
+        \node[font=\tiny] at (3.2,0.3) {membrane};
+        % pipes and pumps
+        \draw[thick, -Stealth] (1.4,2.0) -- (2.4,2.0);
+        \draw[thick, Stealth-] (1.4,0.7) -- (2.4,0.7);
+        \draw[thick, Stealth-] (4.0,2.0) -- (5.0,2.0);
+        \draw[thick, -Stealth] (4.0,0.7) -- (5.0,0.7);
+        \draw[thick, fill=white] (1.9,2.0) circle (0.14); \node[font=\tiny] at (1.9,2.35) {pump};
+        \draw[thick, fill=white] (4.5,0.7) circle (0.14); \node[font=\tiny] at (4.5,0.35) {pump};
+        % converter
+        \draw[thick] (2.8,2.1) -- (2.8,3.0); \draw[thick] (3.6,2.1) -- (3.6,3.0);
+        \node[draw, thick, fill=white, minimum width=1.4cm, minimum height=0.45cm] at (3.2,3.2) {DC/AC};
+        % annotations
+        \node[tAccent, font=\scriptsize\bfseries, align=center] at (0.7,-0.45) {Energy $\propto$\\ tank volume};
+        \node[tAccent, font=\scriptsize\bfseries, align=center] at (3.2,-0.45) {Power $\propto$\\ stack area};
+        \node[tAccent, font=\scriptsize\bfseries, align=center] at (5.7,-0.45) {Energy $\propto$\\ tank volume};
+      \end{tikzpicture}\\[0.3em]
+      \href{https://youtu.be/AagO07cHRG8}{\includegraphics[height=1.3cm]{images/e7c418a7-6530-46e7-9e4a-0de0bdcf74a7-24_1014_1586_222_382}}\hspace{0.3em}
+      \href{https://youtu.be/UT8vjThfWB4}{\includegraphics[height=1.3cm]{images/e7c418a7-6530-46e7-9e4a-0de0bdcf74a7-25_1084_1585_285_289}}\\
+      {\scriptsize \faYoutube\ Videos (click)}
+    \end{column}
+    \begin{column}{0.44\textwidth}
+      \small
+      Energy stored in \textbf{liquid electrolytes} pumped through a stack (e.g.\ vanadium redox, VRFB).\\[0.5em]
+      \begin{tabular}{@{}l@{\hspace{0.4em}}>{\raggedright\arraybackslash}p{0.85\linewidth}@{}}
+        \good & size $P$ and $E$ independently (4--12\,h) \\
+        \good & $>$10\,000 cycles, negligible capacity fade \\
+        \good & non-flammable, no thermal runaway \\
+        \bad  & round trip 65--80\% (pumps, auxiliaries) \\
+        \bad  & low energy density (15--25\,Wh/L) \\
+        \bad  & mechanical complexity, footprint \\
+      \end{tabular}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%--------------------------------------
+\begin{frame}{Capacitors vs.\ supercapacitors}
+  \begin{columns}[T]
+    \begin{column}{0.44\textwidth}
+      \centering
+      \textbf{Capacitor}\\[0.2em]
+      \includegraphics[height=2.7cm]{images/capacitor.png}\\
+      \begin{itemize}\footnotesize\setlength{\itemsep}{0pt}
+        \item Electrons on electrode surfaces, separated by a \textbf{dielectric}
+        \item Ceramic/film, or electrolytic (thin oxide $\Rightarrow$ higher $C$)
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.54\textwidth}
+      \centering
+      \textbf{Supercapacitor} {\scriptsize(= ultracapacitor)}\\[0.2em]
+      \includegraphics[height=2.7cm]{images/supercapacitor.png}\\
+      \begin{itemize}\footnotesize\setlength{\itemsep}{0pt}
+        \item \textbf{Ions} adsorbed on porous activated carbon (electric double layer)
+        \item Ions move through the electrolyte; porous separator in between
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \vspace{0.3em}
+  \keymsg{$C = \varepsilon A / d$: huge area $A$ ($\sim$1000--2000\,m$^2$/g), nanometre gap $d$ $\Rightarrow$ thousands of F, but only $\approx$ 2.7\,V/cell. Electrostatic storage, no chemistry $\Rightarrow$ $10^5$--$10^6$ cycles.}
+\end{frame}
+
+%--------------------------------------
+\begin{frame}{Supercapacitors in practice}
+  \begin{columns}[c]
+    \begin{column}{0.45\textwidth}
+      \centering
+      \includegraphics[width=0.95\textwidth]{images/maxwell_supercaps.png}\\
+      {\scriptsize Maxwell ultracapacitor cells and modules}\\[0.4em]
+      {\scriptsize
+      \begin{tabular}{@{}c@{\hspace{0.3em}}l@{}}
+        \includegraphics[height=0.9cm]{images/real_capacitor.png} & 1\,F electrolytic: $\varnothing$7.6\,cm $\times$ 14.3\,cm \\
+        \includegraphics[height=0.13cm]{images/real_ultracap.png} & 3\,F supercap: $\varnothing$0.8\,cm $\times$ 2\,cm \\
+      \end{tabular}}
+    \end{column}
+    \begin{column}{0.53\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{axis}[width=6.4cm, height=4.2cm, xmin=0, xmax=1, ymin=0, ymax=1.05,
+            xlabel={stored energy $E/E_{\max}$}, ylabel={$V / V_{\max}$},
+            axis lines=left, label style={font=\scriptsize}, tick label style={font=\scriptsize},
+            xtick={0,0.25,0.5,0.75,1}, ytick={0,0.5,1}]
+          \fill[tSec!15] (axis cs:0.25,0) rectangle (axis cs:1,1.05);
+          \addplot[very thick, tSec, samples=100, domain=0:1] {sqrt(x)};
+          \draw[dashed] (axis cs:0,0.5) -- (axis cs:0.25,0.5) -- (axis cs:0.25,0);
+          \node[font=\scriptsize, align=center] at (axis cs:0.65,0.35) {usable 75\%\\ for $V \in [V_{\max}/2, V_{\max}]$};
+        \end{axis}
+      \end{tikzpicture}\\
+      \raggedright
+      \small $E = \tfrac12 C V^2$ $\Rightarrow$ voltage varies strongly with SoC\\
+      $\Rightarrow$ wide-input DC/DC converter required.\\[0.3em]
+      \footnotesize
+      \good\ 5--10\,kW/kg, ms response, $>$90\% efficiency\\
+      \bad\ $\sim$5\,Wh/kg, high self-discharge (days)
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%--------------------------------------
+\begin{frame}{Other technologies at a glance}
+  \centering
+  {\footnotesize
+  \renewcommand{\arraystretch}{1.15}
+  \begin{tabularx}{\textwidth}{@{}c l >{\raggedright\arraybackslash}X c c >{\raggedright\arraybackslash}X@{}}
+    \toprule
+    & \textbf{Technology} & \textbf{Principle} & \textbf{Round trip} & \textbf{Duration} & \textbf{Microgrid role} \\
+    \midrule
+    \textcolor{tAccent}{\faIcon{sync-alt}} & Flywheel & $E = \frac12 J\omega^2$ & 85--95\%$^{*}$ & s -- 15\,min & inertia, frequency, ride-through \\
+    \textcolor{green!50!black}{\faAtom} & Hydrogen & electrolyser + tank + fuel cell & 30--40\% & days -- seasons & seasonal storage, long autonomy off-grid \\
+    \textcolor{blue}{\faWater} & Pumped hydro & $E = \rho V g h$ & 70--85\% & h -- days & bulk grid storage (site needed) \\
+    \textcolor{brown}{\faWind} & Compressed air & air in caverns / vessels & 40--70\% & h -- day & bulk grid storage \\
+    \textcolor{myRed}{\faThermometerHalf} & Thermal & $E = m c\, \Delta T$ (water, PCM, building) & -- & h -- days & flexibility via heat pumps (\textbf{module 3}) \\
+    \textcolor{tSec}{\faMagnet} & SMES & $E = \frac12 L I^2$ (superconducting coil) & $\approx$ 95\% & ms -- s & power quality (niche, cryogenics) \\
+    \bottomrule
+  \end{tabularx}}\\[0.3em]
+  {\scriptsize $^{*}$ excluding standby losses (a flywheel left spinning loses several \% per hour).}
+\end{frame}
+
+%--------------------------------------
+\newcommand{\rate}[1]{{\tiny\textcolor{tSec}{\ifcase#1 \faCircle[regular]\faCircle[regular]\faCircle[regular]\or \faCircle\faCircle[regular]\faCircle[regular]\or \faCircle\faCircle\faCircle[regular]\or \faCircle\faCircle\faCircle\fi}}}
+\begin{frame}{Summary: choosing storage for a microgrid}
+  \centering
+  {\small
+  \renewcommand{\arraystretch}{1.12}
+  \begin{tabular}{@{}l cccccc@{}}
+    \toprule
+    & \textbf{Lead-acid} & \textbf{Li-ion (LFP)} & \textbf{Flow} & \textbf{Supercap} & \textbf{Flywheel} & \textbf{H$_2$ chain} \\
+    \midrule
+    Energy density   & \rate{1} & \rate{3} & \rate{1} & \rate{0} & \rate{1} & \rate{3} \\
+    Power density    & \rate{1} & \rate{2} & \rate{1} & \rate{3} & \rate{3} & \rate{1} \\
+    Efficiency       & \rate{2} & \rate{3} & \rate{2} & \rate{3} & \rate{2} & \rate{0} \\
+    Cycle life       & \rate{1} & \rate{2} & \rate{3} & \rate{3} & \rate{3} & \rate{2} \\
+    Low cost per kWh & \rate{2} & \rate{2} & \rate{2} & \rate{0} & \rate{0} & \rate{3} \\
+    Safety           & \rate{2} & \rate{2} & \rate{3} & \rate{3} & \rate{2} & \rate{1} \\
+    \midrule
+    Typical duration & 1--10\,h & 1--4\,h & 4--12\,h & seconds & s -- min & days -- seasons \\
+    \bottomrule
+  \end{tabular}}\\[0.4em]
+  {\scriptsize Qualitative, indicative (more dots = better).}\\[0.2em]
+  \keymsg{Hybrid systems are common: e.g.\ supercap/flywheel for transients + Li-ion for daily cycling + H$_2$ for seasonal autonomy.}
+\end{frame}
+
+%==============================================================================
+\section{Battery parameters and models}
+%==============================================================================
+
+\begin{frame}{Capacity, SoC, DoD \& C-rate}
+  \begin{columns}[c]
+    \begin{column}{0.47\textwidth}
+      \small
+      \begin{itemize}\setlength{\itemsep}{3pt}
+        \item \textbf{Capacity} $Q_{\text{nom}}$ [Ah], at a given rate;\\ energy $E_{\text{nom}} \approx Q_{\text{nom}} V_{\text{nom}}$ [Wh]
+        \item \textbf{State of charge} $\mathrm{SoC} = Q_{\text{avail}}/Q_{\text{nom}}$
+        \item \textbf{Depth of discharge} $\mathrm{DoD} = 1 - \mathrm{SoC}$
+        \item \textbf{C-rate} $= I / Q_{\text{nom}}$: current normalised by capacity
+      \end{itemize}
+      \vspace{0.2em}
+      {\footnotesize
+      \begin{tabular}{@{}lccc@{}}
+        \toprule
+        100\,Ah cell & C/2 & 1C & 2C \\
+        \midrule
+        Current      & 50\,A & 100\,A & 200\,A \\
+        Ideal duration & 2\,h & 1\,h & 30\,min \\
+        \bottomrule
+      \end{tabular}}\\[0.4em]
+      {\footnotesize Current is the \textbf{input}; voltage is the \textbf{response} (indirect info on SoC).}
+    \end{column}
+    \begin{column}{0.51\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{axis}[width=7cm, height=5.2cm, xmin=0, xmax=1, ymin=2.9, ymax=4.3,
+            xlabel={discharged charge [fraction of $Q_{\text{nom}}$]}, ylabel={terminal voltage [V]},
+            axis lines=left, label style={font=\scriptsize}, tick label style={font=\scriptsize},
+            legend style={font=\scriptsize, at={(0.03,0.03)}, anchor=south west, draw=none, fill=none},
+            samples=200, domain=0:0.995, restrict y to domain=2.9:4.5]
+          \addplot[very thick, tSec]   {3.75 - 0.08*0.2 - 0.0088*(x+0.2)/(1-x) + 0.45*exp(-12*x) - 0.25*x};
+          \addplot[very thick, tAccent]{3.75 - 0.08*1   - 0.0088*(x+1)/(1-x)   + 0.45*exp(-12*x) - 0.25*x};
+          \addplot[very thick, myRed]  {3.75 - 0.08*3   - 0.0088*(x+3)/(1-x)   + 0.45*exp(-12*x) - 0.25*x};
+          \addplot[dashed, gray, domain=0:1] {3.0};
+          \node[font=\tiny, gray, anchor=south east] at (axis cs:1,3.0) {cut-off};
+          \legend{C/5, 1C, 3C}
+        \end{axis}
+      \end{tikzpicture}\\
+      {\scriptsize Higher C-rate $\Rightarrow$ lower voltage, cut-off reached earlier\\ (rate--capacity effect; illustrative Li-ion curves).}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%--------------------------------------
+\begin{frame}{Battery models: pick the right level of detail}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \centering
+      \textbf{Energy-tank model}\\ {\scriptsize sizing, planning, EMS (LP/MILP)}\\[0.3em]
+      \begin{tikzpicture}[font=\scriptsize]
+        \draw[thick] (0,0) -- (0,1.8); \draw[thick] (2,0) -- (2,1.8); \draw[thick] (0,0) -- (2,0);
+        \fill[tPrim!40] (0.03,0.03) rectangle (1.97,1.1);
+        \node at (1,0.55) {$s_t$ [kWh]};
+        \draw[dashed, gray] (0,1.6) -- (2,1.6) node[right] {$\overline{s}$};
+        \draw[dashed, gray] (0,0.25) -- (2,0.25) node[right] {$\underline{s}$};
+        \draw[-Stealth, very thick, green!50!black] (-1.4,1.5) -- (-0.05,1.5) node[pos=0.4, above] {$\eta_{\text{ch}}\, p^{\text{ch}}_t$};
+        \draw[-Stealth, very thick, myRed] (2.05,0.7) -- (3.6,0.7) node[pos=0.55, above] {$p^{\text{dis}}_t / \eta_{\text{dis}}$};
+      \end{tikzpicture}
+      {\footnotesize
+      \begin{align*}
+        s_{t+1} &= s_t + \Delta t\!\left(\eta_{\mathrm{ch}}\,p^{\mathrm{ch}}_t - \frac{p^{\mathrm{dis}}_t}{\eta_{\mathrm{dis}}}\right)\\
+        \underline{s} &\le s_t \le \overline{s}, \quad 0 \le p^{\mathrm{ch}}_t \le \overline{P}^{\mathrm{ch}}, \quad 0 \le p^{\mathrm{dis}}_t \le \overline{P}^{\mathrm{dis}}
+      \end{align*}}
+      \vspace{-1.2em}
+      {\scriptsize Linear; constant efficiencies; no voltage. \textbf{$\Rightarrow$ Module 3} (dispatch \& sizing LP).}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \centering
+      \textbf{Equivalent-circuit model}\\ {\scriptsize simulation, control, BMS}\\[0.3em]
+      \begin{circuitikz}[scale=0.72, transform shape, font=\small]
+        \draw (0,0) to[V, l=$e_0(s)$, invert] (0,2.4)
+              to[R, l=$R_0$, i>^=$i$] (2.4,2.4);
+        \draw (2.4,2.4) -- (2.4,3.1) to[R, l=$R_1$] (4.6,3.1) -- (4.6,2.4);
+        \draw (2.4,2.4) -- (2.4,1.7) to[C, l_=$C_1$] (4.6,1.7) -- (4.6,2.4);
+        \draw (4.6,2.4) to[short, -o] (6,2.4);
+        \draw (0,0) to[short, -o] (6,0);
+        \draw (6,2.4) to[open, v^>=$v$] (6,0);
+      \end{circuitikz}
+      {\footnotesize
+      \begin{align*}
+        v &= e_0(s) - R_0\, i - v_1\\
+        C_1 \dot v_1 &= i - v_1/R_1, \qquad \dot s = -i/Q_{\text{nom}}
+      \end{align*}}
+      {\scriptsize Captures voltage drop, transients, current-dependent efficiency. Parameters from datasheets or pulse tests.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%--------------------------------------
+\begin{frame}{Degradation \& state of health}
+  \begin{columns}[c]
+    \begin{column}{0.52\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{axis}[width=7cm, height=5cm, xmin=0, xmax=6000, ymin=60, ymax=102,
+            xlabel={equivalent full cycles}, ylabel={SoH = capacity [\% of initial]},
+            axis lines=left, label style={font=\scriptsize}, tick label style={font=\scriptsize},
+            scaled x ticks=false, xtick={0,2000,4000,6000},
+            legend style={font=\scriptsize, at={(0.97,0.03)}, anchor=south east, draw=none, fill=none},
+            samples=150, domain=0:6000]
+          \addplot[very thick, tSec] {100 - 1.2*sqrt(x/100) - 0.0012*x - 6*exp((x-7500)/600)};
+          \addplot[very thick, myRed] {100 - 2.0*sqrt(x/100) - 0.0028*x - 6*exp((x-3600)/400)};
+          \addplot[dashed, gray] {80};
+          \node[font=\scriptsize, gray, anchor=north west] at (axis cs:100,79.5) {end of life (typ.\ 80\%)};
+          \node[font=\scriptsize, myRed, anchor=east] at (axis cs:3650,68) {``knee''};
+          \legend{25\,°C\,/\,mild use, 40\,°C\,/\,deep cycles}
+        \end{axis}
+      \end{tikzpicture}\\
+      {\scriptsize Illustrative Li-ion trajectories.}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \small
+      Performance decreases over lifetime:\\[0.3em]
+      \begin{tabular}{@{}l@{\hspace{0.4em}}p{0.78\linewidth}@{}}
+        \textcolor{myRed}{\faBatteryQuarter} & \textbf{Capacity fade}: fewer Ah \\[0.2em]
+        \textcolor{tAccent}{\faIcon{tachometer-alt}} & \textbf{Power fade}: resistance $\uparrow$, peak power $\downarrow$
+      \end{tabular}\\[0.6em]
+      \textbf{State of health} (like SoC, but for ageing):
+      \[
+        \mathrm{SoH} = \frac{Q_{\text{now}}}{Q_{\text{nom}}}
+        \quad\text{or}\quad \frac{R_{0,\text{nom}}}{R_{0,\text{now}}}
+      \]
+      {\footnotesize End of life: SoH $\approx$ 80\% (EV), sometimes 60--70\% for stationary second-life.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%--------------------------------------
+\begin{frame}{Cycle vs.\ calendar ageing}
+  \begin{columns}[c]
+    \begin{column}{0.5\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{loglogaxis}[width=6.8cm, height=5cm, xmin=0.1, xmax=1, ymin=100, ymax=50000,
+            xlabel={depth of discharge per cycle}, ylabel={cycles to end of life},
+            xtick={0.1,0.2,0.5,1}, xticklabels={10\%,20\%,50\%,100\%},
+            label style={font=\scriptsize}, tick label style={font=\scriptsize},
+            grid=major, grid style={gray!20},
+            legend style={font=\scriptsize, at={(0.97,0.97)}, anchor=north east}, samples=50, domain=0.1:1]
+          \addplot[very thick, tSec] {3000*x^(-1.1)};
+          \addplot[very thick, myRed] {300*x^(-1.2)};
+          \legend{Li-ion (LFP), lead-acid}
+        \end{loglogaxis}
+      \end{tikzpicture}\\
+      {\scriptsize Illustrative: $N(\mathrm{DoD}) \approx N_{100}\,\mathrm{DoD}^{-k}$}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \small
+      \textcolor{tSec}{\faRedo}\ \textbf{Cycle ageing} (when used)
+      \begin{itemize}\footnotesize\setlength{\itemsep}{0pt}
+        \item driven by throughput, DoD, C-rate, low $T$ charging
+        \item $N_{\text{eq}}(t) = \dfrac{\int_0^t |i(\tau)|\,d\tau}{2\,Q_{\text{nom}}}$ equivalent full cycles
+      \end{itemize}
+      \vspace{0.3em}
+      \textcolor{tAccent}{\faClock}\ \textbf{Calendar ageing} (even at rest)
+      \begin{itemize}\footnotesize\setlength{\itemsep}{0pt}
+        \item driven by time, \textbf{high $T$}, \textbf{high SoC} (SEI growth)
+      \end{itemize}
+      \vspace{0.3em}
+      \keymsg{In optimisation: capacity $Q(t) = Q_0 - a\,N_{\text{eq}}(t)$, or a \textbf{wear cost} $\pi^{\text{deg}}$ [\texteuro/kWh] on throughput.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%==============================================================================
+\section{Operating a battery}
+%==============================================================================
+
+\begin{frame}{Charging strategies: CC--CV}
+  \begin{columns}[c]
+    \begin{column}{0.54\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \begin{axis}[width=7.2cm, height=5cm, xmin=0, xmax=2.5, ymin=2.9, ymax=4.4,
+            axis y line*=left, axis x line*=bottom, xlabel={time [h]}, ylabel={\textcolor{tSec}{voltage [V]}},
+            label style={font=\scriptsize}, tick label style={font=\scriptsize}, samples=100]
+          \fill[tPrim!12] (axis cs:0,2.9) rectangle (axis cs:0.75,4.4);
+          \node[font=\scriptsize\bfseries] at (axis cs:0.37,4.3) {CC};
+          \node[font=\scriptsize\bfseries] at (axis cs:1.6,4.3) {CV};
+          \addplot[very thick, tSec, domain=0:0.75] {3.2 + 0.9*(x/0.75)^1.6 + 0.1*(1-exp(-20*x))};
+          \addplot[very thick, tSec, domain=0.75:2.5] {4.2};
+        \end{axis}
+        \begin{axis}[width=7.2cm, height=5cm, xmin=0, xmax=2.5, ymin=0, ymax=1.2,
+            axis y line*=right, axis x line=none, ylabel={\textcolor{tAccent}{current [C]}},
+            label style={font=\scriptsize}, tick label style={font=\scriptsize}, samples=100]
+          \addplot[very thick, tAccent, domain=0:0.75] {1};
+          \addplot[very thick, tAccent, domain=0.75:2.3] {exp(-(x-0.75)/0.5)};
+          \draw[dashed, gray] (axis cs:2.3,0) -- (axis cs:2.3,0.6) node[above, font=\tiny, align=center] {stop at\\ $I <$ C/20};
+        \end{axis}
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.44\textwidth}
+      \small
+      \begin{itemize}\setlength{\itemsep}{3pt}
+        \item \textbf{CC} (constant current): simple, fast, but overvoltage if not stopped in time.
+        \item \textbf{CV} (constant voltage): limits voltage, but huge current when empty, very slow at the end.
+        \item \textbf{CC--CV}: best of both; standard for Li-ion (4.2\,V NMC, 3.65\,V LFP).
+        \item Lead-acid: bulk $\to$ absorption $\to$ \textbf{float}.
+        \item Advanced: multi-stage, pulse, temperature-compensated.
+        \item \textbf{Real-time control ($\Rightarrow$ Module 2, Lecture 5):} implemented via cascaded current/voltage PI loops in a bidirectional DC--DC charger.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%--------------------------------------
+\begin{frame}{State of charge estimation}
+  \centering
+  {\scriptsize
+  \renewcommand{\arraystretch}{1.1}
+  \begin{tabularx}{\textwidth}{@{}l*{3}{>{\raggedright\arraybackslash}X}@{}}
+    \toprule
+    \textbf{Method} & \textbf{Principle} & \good & \bad \\
+    \midrule
+    Coulomb counting & $s_t = s_0 - \frac{1}{Q_{\text{nom}}}\int_0^t i\,d\tau$ & simple, accurate short-term & drifts (sensor offset), needs $s_0$ and current $Q$ \\
+    OCV look-up & invert $e_0(s)$ after a rest & absolute, no drift & needs rest; flat curve (LFP) \\
+    Model-based (Kalman) & fuse model prediction and measured $v$ & corrects drift, robust & needs a model and tuning \\
+    Technology-specific & e.g.\ acid density, impedance & direct & extra hardware \\
+    \bottomrule
+  \end{tabularx}}\\[0.3em]
+  \begin{tikzpicture}[font=\scriptsize, >=Stealth, scale=0.85, transform shape,
+      blk/.style={draw=tSec, thick, fill=tSec!8, rounded corners=2pt, minimum height=0.7cm, align=center}]
+    \node[blk] (bat) at (0,0.9) {battery};
+    \node[blk] (mod) at (0,-0.3) {model\\ (ECM)};
+    \node[draw, circle, thick, inner sep=1pt] (sum) at (2.6,0.3) {$-$};
+    \node[blk] (gain) at (4.6,0.3) {gain $K$};
+    \node[blk, fill=tAccent!15, draw=tAccent] (out) at (7.1,0.3) {$\hat s_t$};
+    \draw[->, thick] (-1.8,0.3) node[left] {$i$} -- (-1.3,0.3) |- (bat.west);
+    \draw[->, thick] (-1.3,0.3) |- (mod.west);
+    \draw[->, thick] (bat.east) -| node[pos=0.25, above] {$v$ measured} (sum.north);
+    \draw[->, thick] (mod.east) -| node[pos=0.25, below] {$\hat v$ predicted} (sum.south);
+    \draw[->, thick] (sum) -- node[above] {error} (gain);
+    \draw[->, thick] (gain) -- node[above] {correction} (out);
+    \draw[->, thick, gray] (out.south) -- ++(0,-0.75) -| (mod.south);
+  \end{tikzpicture}\\
+  {\scriptsize Kalman filter = Coulomb counting (prediction) corrected by voltage measurements.}
+\end{frame}
+
+%--------------------------------------
+\begin{frame}{Key takeaways}
+  \begin{columns}[c]
+    \begin{column}{0.12\textwidth}
+      \centering\Huge\textcolor{tSec}{\faCarBattery}
+    \end{column}
+    \begin{column}{0.86\textwidth}
+      \begin{itemize}\small\setlength{\itemsep}{4pt}
+        \item Match the technology to the service through its \textbf{power/energy ratio}: supercaps \& flywheels (seconds), batteries (hours), H$_2$ (seasons).
+        \item Stationary BESS is dominated by \textbf{Li-ion, especially LFP} (safety, cycle life, cost); lead-acid and flow batteries remain niche alternatives.
+        \item Usable energy depends on \textbf{C-rate}, \textbf{DoD} limits and efficiency $\eta = \eta_V\,\eta_C$.
+        \item Planning uses the linear \textbf{energy-tank model} ($s_t$, $\eta_{\mathrm{ch}}$, $\eta_{\mathrm{dis}}$, bounds); control and BMS need \textbf{equivalent circuits}.
+        \item \textbf{Cycle and calendar ageing} drive lifetime economics $\Rightarrow$ include a degradation cost when operating storage.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}

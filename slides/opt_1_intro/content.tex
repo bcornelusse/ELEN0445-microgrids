@@ -12,14 +12,12 @@
 
 %--------------------------------------
 % --- Slide 2: Review ---
-\begin{frame}{You Have Learned}
-    \begin{itemize}
-        \item What is a microgrid (structure)
-        \item What are its main components
-        \item Power electronics interfaces (MPPT, etc.)
-        \item The levels of control
-%        \item How to make some forecasts
-        \item How to design an installation using SMA’s software
+\begin{frame}{You Have Learned (Modules 1 \& 2)}
+    \begin{itemize}\small
+        \item Microgrid architectures (AC, DC, Hybrid AC/DC) \& grid-connection rules (Module 1)
+        \item DER generation sources (PV, wind, fuel cells, microturbines, gensets) \& storage systems (Module 1)
+        \item Power electronics interfaces \& individual device control: DC--DC/MPPT/CC--CV, PFC/AFE rectifiers, VSCs, $dq0$, PLL, GFL loops (Module 2)
+        \item Real-time multi-device coordination: GFM, AC/DC droop, $P/f$ curtailment, islanding \& Synchrocheck reconnection (Module 2)
     \end{itemize}
 \end{frame}
 
@@ -197,15 +195,53 @@
 \end{frame}
 
 
+\begin{frame}{Self-Standing Microgrid Physics Primer (for Optimization)}
+  \begin{block}{1. Copper-Plate Power Balance \& Curtailment}
+    \footnotesize At every discrete time step $t$ of duration $\Delta t$ [h], supply must equal demand:
+    \[
+      p^{\text{PV}}_t + p^{\text{bat,d}}_t + p^{\text{gen}}_t + p^{\text{imp}}_t = P^{\text{load}}_t + p^{\text{bat,c}}_t + p^{\text{exp}}_t + p^{\text{flex}}_t
+    \]
+    with $0 \le p^{\text{PV}}_t \le \bar{P}^{\text{PV}}_t$ (curtailment $= \bar{P}^{\text{PV}}_t - p^{\text{PV}}_t \ge 0$).
+  \end{block}
+  \begin{block}{2. Battery Energy Storage Tank Model}
+    \footnotesize State of charge $s_t \in [\underline{S}, \bar{S}]$ [kWh] evolves with asymmetrical efficiencies $\eta^c, \eta^d \in (0, 1]$ and C-rate bounds $p^{\text{bat,c}}_t, p^{\text{bat,d}}_t \le \bar{P}^{\text{bat}}$:
+    \[
+      s_{t+1} = s_t + \Delta t\!\left(\eta^c p^{\text{bat,c}}_t - \frac{p^{\text{bat,d}}_t}{\eta^d}\right)
+    \]
+  \end{block}
+\end{frame}
+
+\begin{frame}{Self-Standing Microgrid Physics Primer: Tariffs \& Flexible Loads}
+  \begin{itemize}\small
+    \item \textbf{Grid Tariffs:} Import price $\pi^{\text{imp}}_t$ (Time-of-Use or dynamic EPEX spot), export feed-in tariff $\pi^{\text{exp}}_t < \pi^{\text{imp}}_t$, and peak capacity tariff $\pi^{\text{peak}} \max_t p^{\text{imp}}_t$.
+    \item \textbf{Backup Genset:} Dispatchable fuel generator $0 \le p^{\text{gen}}_t \le \bar{P}^{\text{gen}}$ with marginal fuel cost $\pi^{\text{gen}}$.
+    \item \textbf{Flexible Loads (DSM):}
+      \begin{itemize}\footnotesize
+        \item \emph{Shiftable load / EV:} Must receive target energy $E^{\text{req}}$ during its plugged-in window $[t_{\text{arr}}, t_{\text{dep}}]$.
+        \item \emph{Heat pump + 1R1C building:} Indoor temperature $T_{t+1} = T_t + \frac{\Delta t}{C_{\text{th}}}(\mathrm{COP}\,p^{\text{hp}}_t - P^{\text{loss}}_t)$ kept within $T^{\text{set}}_t \pm \Delta T_{\max}$.
+      \end{itemize}
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Module 3 Companion: The \texttt{microgrid\_sim} 4-Stage Pipeline}
+  \begin{block}{Hands-On Simulation Architecture (\texttt{module3/})}
+    \footnotesize Using \textbf{Pyomo + HiGHS} (\texttt{appsi\_highs}), you will progressively implement and validate four components inside a causal \texttt{MicrogridSimulator}:
+    \begin{enumerate}\footnotesize
+      \item \textbf{Stage 1 — Real-Time Control:} RBC vs. LP Problem (1) vs. Slack LP Problem (2) vs. Grid-Tied RT.
+      \item \textbf{Stage 2 — Forecasting:} Persistence, Direct/Recursive ARX, and Pyomo Pinball Loss Quantile LP.
+      \item \textbf{Stage 3 — Operational Planning \& MPC:} Day-ahead LP + closed-loop Receding Horizon MPC driven by your Stage 2 forecaster.
+      \item \textbf{Stage 4 — Optimal Sizing:} 20-year NPV sizing over representative days, validated out-of-sample in \texttt{MicrogridSimulator}.
+    \end{enumerate}
+  \end{block}
+\end{frame}
+
 \begin{frame} {Goals of this module}
     \begin{itemize}
-        \item Learn about mathematical programming
-        \item Learn to model problems as LPs or MIPs
-        \item Understand how solvers work
-        \item Solve the real-time control problem
-        \item Learn to make some forecasts
-        \item Solve the operational planning problem
-        \item Solve the sizing problem
+        \item Formulate microgrid dispatch, planning, and sizing as LPs / MILPs in Pyomo
+        \item Understand LP feasibility, slacks, duality, and shadow prices
+        \item Build \& evaluate point and probabilistic forecasts (no data leakage!)
+        \item Close the loop with Receding Horizon Model Predictive Control (MPC)
+        \item Optimize long-term asset investments via Net Present Value (NPV)
     \end{itemize}
 \end{frame}
 

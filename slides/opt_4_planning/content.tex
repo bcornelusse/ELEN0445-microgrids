@@ -126,12 +126,15 @@ We estimate demand, generation, availability of system components, etc. and then
         
         minimize cost of $u$\\
         subject to 
-        \begin{enumerate}
-            \item  balance generation and demand \quad $\forall t \in\{1,2, \ldots, T\}$\\
-            \item dynamics: $x_{t-1}, u_{t-1} \rightarrow x_{t} \quad \forall t \in\{1,2, \ldots, T\}$\\
-            \item action sequence and state evolution restrictions\\
-            \item initial state $x_{0}$ and end-state constraints
-        \end{enumerate}
+        \begin{itemize}\small
+          \item Energy balance, battery SoC ($\eta_{\text{ch}}, \eta_{\text{dis}}$), and terminal target $s_T \ge s_0$.
+          \item \textbf{Time-of-Use arbitrage \& peak shaving:}
+            \[
+              \min \sum_{t=0}^{T-1} \Delta_t \big(\pi^{\text{imp}}_t p^{\text{imp}}_t - \pi^{\text{exp}}_t p^{\text{exp}}_t\big) + \pi^{\text{peak}} P^{\text{peak}} \quad \text{s.t. } p^{\text{imp}}_t \le P^{\text{peak}}
+            \]
+          \item \textbf{EV \& 1R1C Heat Pump (HW4 / Stage 3):} $s^{\text{ev}}_{t_{\text{dep}}} \ge s^{\text{ev,target}}$, $T_{t+1} = T_t + \frac{\Delta_t}{C_{\text{th}}}(\mathrm{COP}(p^{\text{hp,+}}_t - p^{\text{hp,-}}_t) - P^{\text{loss}}_t)$, and $|T_t - T^{\text{set}}_t| \le \Delta T_{\max}$.
+        \end{itemize}
+        Notice that $u = (u_0, \dots, u_{T-1})$ drives $x_t \to x_{t+1}$ for $t \in \{0, \dots, T-1\}$.
     \end{minipage}
 \end{center}
 
@@ -198,7 +201,7 @@ Hence, depending on the moment of the day, some decisions may or not be re-optim
 \begin{frame}{Remark: decisions we do not consider}
 We do not consider investment decisions
 \begin{itemize}
-  \item This is the topic of another topic on sizing
+  \item This is the topic of the sizing lecture (`opt\_5\_sizing`)
 \end{itemize}
 
 We do not consider maintenance decisions
@@ -248,18 +251,18 @@ Note: for now, we consider that
   \item there is no imbalance penalty
 \end{itemize}
 
-Depending on the decision time, we can not always assume the price is known in advance.
+Depending on the decision time, we cannot always assume the price is known in advance.
 
 \end{frame} 
 
-\begin{frame}{Maximize the electricity sale price}
+\begin{frame}{Electricity sale price}
 \begin{itemize}
-  \item In a similar way, the price at which a retailer will buy back the energy can be described as a vector of prices, one per hour of the day.
-  \item At a time $t$, the sale price is obviously always lower than the purchase price:
+  \item In a similar way, the price at which a retailer buys back exported energy can be a dynamic vector per time step.
+  \item Usually, the sale price is lower than the purchase price:
   \begin{itemize}
     \item because the retailer takes a margin
-    \item because the purchase price includes the grid fees, taxes, etc.
-    \item (there may be an injection fee depending on the DSO / type of installation)
+    \item because the purchase price includes grid fees, taxes, etc.
+    \item (exceptions exist under legacy net-metering or negative wholesale spot prices!).
   \end{itemize}
 \end{itemize}
 
@@ -290,7 +293,7 @@ Depending on the decision time, we can not always assume the price is known in a
             \item Revenues
                 \begin{itemize}
                 \item Energy production
-                \item Ancillary services\\
+                \item Ancillary services
                 \end{itemize}
             \end{itemize}
             
@@ -377,8 +380,8 @@ $\boldsymbol{A}_{E M L}$ & light bulbs with controllable brightness, electric fa
 
 $\boldsymbol{A}_{E F M}$ & battery chargers (electric vehicles) with controllable charging rates \\
 $\boldsymbol{A}_{E P M}$ & electric heaters, air conditioners, refrigerators \\
-$\boldsymbol{A}_{I E I}$ & battery chargers (electric vehicles) with fixed charging rates, computers with in \\
-$\boldsymbol{A}_{I E U I}$ & washing machines, dishwashers, electric ovens, televisions, light bulbs without \\
+$\boldsymbol{A}_{I E I}$ & battery chargers (EVs) with fixed charging rates, computers with interruptible standby \\
+$\boldsymbol{A}_{I E U I}$ & washing machines, dishwashers, electric ovens, TVs, light bulbs without dimming \\
 \hline
 \end{tabularx}
 \end{center}
@@ -421,8 +424,8 @@ This requirement indicates that the performance of appliance $a$ that depends on
 \[
 X_{a}=\left\{\boldsymbol{x}_{a} \left\lvert\, \begin{array}{l}
 U_{a}\left(\sum_{t \in T_{a}} x_{a}^{t}\right) \geq R_{a},  \tag{13}\\
-x_{a}^{\min } \leq x_{a}^{t} \leq x_{a}^{\max },
-\end{array} \quad \forall t \in \boldsymbol{T}_{a}\right., \quad \forall a \in \boldsymbol{A}_{\mathrm{EFM}} .\right.
+x_{a}^{\min } \leq x_{a}^{t} \leq x_{a}^{\max }, \quad \forall t \in \boldsymbol{T}_{a}
+\end{array}\right.\right\}, \quad \forall a \in \boldsymbol{A}_{\mathrm{EFM}} .
 \]
 
 \end{frame} \begin{frame}{Overall problem}

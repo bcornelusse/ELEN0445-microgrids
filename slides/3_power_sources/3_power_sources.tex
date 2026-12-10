@@ -1,0 +1,55 @@
+\pdfminorversion=7
+\documentclass[aspectratio=169]{beamer}
+
+% Document metadata
+\subtitle{ELEN0445 - Microgrids}
+\title{Lecture 3: Distributed Power Generation Sources}
+\author[BC]{Bertrand Cornélusse}
+\institute{Université de Liège}
+\date{\today}
+
+% Image paths and title graphic
+\graphicspath{{../assets/}{images/}{images/generated/}{./}}
+\titlegraphic{\includegraphics[height=\paperheight]{banner.jpg}}
+\usetheme[titlestyle=style1]{trigon}
+
+% Logos
+\biglogo{uliege_faculte_sciencesappliquees_logo_rvb_pos.pdf}
+\smalllogo{}
+
+% Packages
+\usepackage{appendixnumberbeamer}
+\pdfstringdefDisableCommands{%
+  \def\translate#1{#1}%
+}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{xspace}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{amsfonts}
+\usepackage{multicol}
+\usepackage{colortbl}
+\usepackage{tabularx}
+\usepackage{tikz}
+\usepackage{circuitikz}
+\usepackage{siunitx}
+\usepackage{calc}
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric, calc, fit, backgrounds}
+
+% Course macros & accent color
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\st}{\mathrm{s.t.}}
+\definecolor{myRed}{RGB}{209,34,57}
+
+% Compact clickable YouTube / reference badge for slide footers
+\newcommand{\videolink}[2]{%
+  \href{#1}{\tikz[baseline=-0.5ex]\node[draw=tOrange!90!black, fill=tOrange!12, rounded corners=2.5pt, inner xsep=5pt, inner ysep=2pt, font=\scriptsize\bfseries, text=tOrange!90!black]{$\triangleright$ Video: #2};}%
+}
+
+\begin{document}
+
+\input{content}
+
+\end{document}

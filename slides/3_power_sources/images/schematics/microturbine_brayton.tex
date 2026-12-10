@@ -1,0 +1,34 @@
+\begin{tikzpicture}[
+  >=Stealth,
+  font=\sffamily,
+  comp/.style={draw, thick, rounded corners=3pt, minimum height=0.82cm, minimum width=1.45cm, align=center, font=\scriptsize\bfseries, inner sep=3pt}
+]
+  % Shared high-speed shaft (50-120 krpm)
+  \draw[line width=3pt, gray!70] (-0.4, 0) -- (6.5, 0);
+  \node[below, font=\tiny\bfseries, text=tDarkBg] at (4.35, -0.58) {Single Shaft ($50\text{--}120\,\mathrm{krpm}$)};
+
+  % PMG, Compressor, Turbine
+  \node[comp, draw=tGreenBlue, fill=tGreenBlue!12] (pmg) at (0.7, 0) {High-Speed\\PMG};
+  \node[comp, draw=tDarkBg!70, fill=gray!12] (comp) at (3.1, 0) {Compressor};
+  \node[comp, draw=tOrange!90!black, fill=tOrange!15] (turb) at (5.6, 0) {Turbine};
+
+  % Recuperator & Combustor above
+  \node[comp, draw=tYellowOrange!90!black, fill=tYellowOrange!16] (recup) at (4.15, 1.80) {Recuperator};
+  \node[comp, draw=myRed, fill=myRed!12] (comb) at (6.3, 1.80) {Combustor};
+
+  % Air & gas flows (no crossing with converter!)
+  \draw[->, thick, tGreenBlue] (2.25, 1.05) node[left, font=\tiny\bfseries]{Air intake} -| (comp.north west);
+  \draw[->, thick, tGreenBlue] (comp.north) |- (recup.west);
+  \draw[->, thick, tOrange!90!black] (recup.east) -- (comb.west);
+  \draw[->, thick, myRed] (6.3, 2.75) node[above, font=\tiny\bfseries]{Fuel (NG / Biogas)} -- (comb.north);
+  \draw[->, thick, myRed] (comb.south) -| (turb.north);
+  \draw[->, thick, myRed] (turb.north west) -- (recup.south);
+  \draw[->, thick, tOrange!90!black] (recup.north) -- (4.15, 2.75) node[above, font=\tiny\bfseries]{Exhaust / CHP Heat};
+
+  % Power Electronics Interface below PMG
+  \node[comp, draw=tGreenBlue, fill=tGreenBlue!8, minimum width=1.9cm] (afe) at (0.7, -1.65) {Active Rectifier\\(kHz AC $\to$ DC)};
+  \node[comp, draw=myRed, fill=myRed!8, minimum width=1.7cm] (inv) at (3.4, -1.65) {Grid Inverter\\(DC $\to$ 50 Hz)};
+  \draw[->, very thick, tGreenBlue] (pmg.south) -- (afe.north);
+  \draw[->, very thick, tDarkBg] (afe.east) -- (inv.west);
+  \draw[->, very thick, myRed] (inv.east) -- (5.2, -1.65) node[right, font=\scriptsize\bfseries]{AC Bus};
+\end{tikzpicture}

@@ -23,10 +23,10 @@ Some slides are inspired by a former version of the lecture given by Jonathan Du
 We are 
 \begin{itemize}
     \item at time $t$ (e.g., at 8 am, planning the operation of the microgrid)
-    \item interested in what will happen at time ${t}+{k}$, $\forall k \in \{1, 2, ..., T\}$
+    \item interested in what will happen at time ${t}+{k}$, $\forall k \in \{1, 2, \dots, H\}$
     \begin{itemize}
         \item ${k}$ is the \textbf{lead time}
-        \item $T$ is the \textbf{forecasting horizon}
+        \item $H$ is the \textbf{forecasting horizon}
     \end{itemize} 
     \item for the random variable $Y_{t+k}$, (e.g. $Y$ represents the PV production)
 \end{itemize}
@@ -195,12 +195,12 @@ quantile forecasting of PV generation," 2021 IEEE Madrid PowerTech, 2021, pp. 1-
         \item \textbf{Forecast Impact:} 
         \begin{itemize}
             \item Errors lead to \textbf{sub-optimal trading} (e.g., buying power at peak prices).
-            \item Deviation from "Day-Ahead" commitments may result in \textbf{imbalance penalties} from the utility (only for large microgrids for those who have to do these commitments)
+            \item Deviation from "Day-Ahead" commitments may result in \textbf{imbalance penalties} from the utility (only for large microgrids subject to explicit commitments)
         \end{itemize}
         \item \textbf{Safety Margin:} Low. The grid absorbs your volatility.
     \end{itemize}
     \begin{exampleblock}{Key Metric}
-        Focus on \textbf{MAPE} and \textbf{Daily Operational Cost}. A 10\% error might cost \$500 in lost savings, but the lights stay on.
+        Focus on \textbf{NMAE/RMSE} and \textbf{Daily Operational Cost} (avoid MAPE when $y_t = 0$, e.g., nighttime PV!).
     \end{exampleblock}
 \end{frame}
 
@@ -316,7 +316,7 @@ quantile forecasting of PV generation," 2021 IEEE Madrid PowerTech, 2021, pp. 1-
             \item Which data is useful for your problem?
             \item Which data will be available when using your model? Fewer dependencies, more robustness
             \item Check the integrity of the data (min-max values), time-zone, averaging convention
-            \item Fill the holes in the data and/or ensure you training procedure will not be impacted 
+            \item Fill the holes in the data and/or ensure your training procedure will not be impacted 
         \end{itemize}
 \end{frame}
 
@@ -386,22 +386,23 @@ quantile forecasting of PV generation," 2021 IEEE Madrid PowerTech, 2021, pp. 1-
     \end{itemize} 
 \end{frame}
          
-\begin{frame}{Baseline model - Persistence model}
-    \begin{itemize}
-        \item \textbf{Objective:} Establishing the "Minimum Viable Forecast."
-        \item \textbf{Persistence Model:} The $Naive$ approach:
-        \[ \hat{y}_{t+k} = y_t \]
+\begin{frame}{Baseline models: Naive \& Seasonal Persistence}
+    \begin{itemize}\small
+        \item \textbf{Objective:} Establish a ``Minimum Viable Forecast'' benchmark.
+        \item \textbf{Naive Persistence:} $\hat{y}_{t+k|t} = y_t$ (effective only for very short lead times $k$).
+        \item \textbf{Seasonal Persistence (24h diurnal cycle):} $\hat{y}_{t+k|t} = y_{t+k - 24\text{h}}$ (captures sunrise/sunset \& daily load shape!).
     \end{itemize}
     \begin{exampleblock}{Tip}
-        If your ML model cannot beat the Persistence Model, your features are likely poorly engineered.
+        If your ML model cannot beat seasonal persistence, your features are likely poorly engineered.
     \end{exampleblock}
 \end{frame}
-\begin{frame}{Machine learning models}
-    We move from simple averages to capturing non-linear patterns:
-    \vspace{0.3cm}
-    \begin{description}
-        \item[Tree-Based] \textbf{XGBoost / LightGBM}: Excellent for tabular data and handling missing weather values.
-        \item[Deep Learning] \textbf{LSTMs}: Captures the "memory" of power ramps in wind and solar.
+\begin{frame}{Autoregressive (AR/ARX) \& Machine Learning models}
+    We move from simple baselines to parametric and non-linear models:
+    \vspace{0.2cm}
+    \begin{description}\small
+        \item[Linear AR / ARX] Ridge regression on lagged values $y_{t-\ell}$, diurnal harmonics $\sin/\cos(\omega h)$, and exogenous weather $X_t$ (fast, interpretable, used in Stage 2).
+        \item[Tree-Based] \textbf{XGBoost / LightGBM}: Captures non-linear interactions in tabular weather \& calendar features.
+        \item[Deep Learning] \textbf{LSTMs / Transformers}: Captures long temporal dependencies in ramps.
     \end{description}
 \end{frame}
 
@@ -522,7 +523,7 @@ quantile forecasting of PV generation," 2021 IEEE Madrid PowerTech, 2021, pp. 1-
 
 \begin{frame}{Numerical weather forecast errors}
 
-Weather forecasts errors most often drive the forecasting errors.
+Weather forecast errors most often drive forecasting errors.
 Typical errors are amplitude errors (left below) and phase errors (right
 below).
 
@@ -538,7 +539,7 @@ below).
 \begin{frame}{Visual inspection}
 
 Visual inspection offers significant insight into forecast trends. 
-While it remains a strictly a qualitative assessment, it is key in the development process.
+While it remains a strictly qualitative assessment, it is key in the development process.
 
 \textit{What do you think of these two? Are they good or bad?
 }\begin{columns}
@@ -560,16 +561,16 @@ While it remains a strictly a qualitative assessment, it is key in the developme
 \begin{frame}{Qualitative analysis ought to be complemented by quantitative analysis.}
 
 
-Let $y$ be a realization and $\hat{y}$ a forecast.
+Let $y_{t+k}$ be the true realization and $\hat{y}_{t+k \mid t}$ the forecast issued at origin $t$.
 
 The \textbf{forecast error} is defined by
 $$
-\varepsilon_{t+k \mid t}=y_{t+k \mid t}-\hat{y}_{t+k \mid t}
+\varepsilon_{t+k \mid t}=y_{t+k}-\hat{y}_{t+k \mid t}
 $$
 
 It can be \textbf{normalized}
 $$
-\bar{\varepsilon}_{t+k \mid t}=\frac{y_{t+k \mid t}-\hat{y}_{t+k \mid t}}{P_n}
+\bar{\varepsilon}_{t+k \mid t}=\frac{y_{t+k}-\hat{y}_{t+k \mid t}}{P_n}
 $$
 with $P_n$ the nominal capacity (assuming a plant can generate a power between $0$ and $P_n$).
 
@@ -605,6 +606,7 @@ with $P_n$ the nominal capacity (assuming a plant can generate a power between $
         $$
         \mathbf{RMSE}(k)=\sqrt{\frac{1}{T} \sum_{t=1}^T \varepsilon_{t+k \mid t}^2}
         $$
+        \item \textbf{Skill Score} vs. persistence baseline: $SS(k) = 1 - \frac{\mathbf{RMSE}_{\text{model}}(k)}{\mathbf{RMSE}_{\text{pers}}(k)}$ ($>0$ beats baseline).
     \end{itemize}    
   \end{column}
 \end{columns}
@@ -662,17 +664,18 @@ with $P_n$ the nominal capacity (assuming a plant can generate a power between $
 
 % Section 4: Probabilistic Forecasting
 \section{Probabilistic Forecasting}
-\begin{frame}{Handling Uncertainty}
-    A single number is dangerous. We need \textbf{Quantile Regression}.
-    \vspace{0.3cm}
-    Instead of predicting the mean, we predict the $\tau$-th quantile:
-    \begin{itemize}
-        \item $q_{0.10}$: 10\% chance the actual value is below this (Lower bound).
-        \item $q_{0.50}$: The Median.
-        \item $q_{0.90}$: 90\% chance the actual value is below this (Upper bound).
+\begin{frame}{Handling Uncertainty: Quantile Regression via Pinball Loss LP}
+    A single number is dangerous. We need \textbf{Quantile Regression} ($\tau \in (0,1)$):
+    \begin{itemize}\footnotesize
+        \item $q_{0.10}$: 10\% chance actual value is below this (Lower bound); $q_{0.50}$: Median; $q_{0.90}$: Upper bound.
     \end{itemize}
-    \vspace{0.3cm}
-    \textbf{Techniques:} Pinball Loss optimization, Gaussian Processes, or Quantile Regression Forests.
+    \begin{block}{Pinball Loss \& Linear Program Formulation (Implemented in Stage 2)}
+      \footnotesize $\rho_\tau(y, \hat{y}) = \max\{\tau(y - \hat{y}),\, (\tau - 1)(y - \hat{y})\}$. For linear model $\hat{y}_i = \mathbf{x}_i^\top \boldsymbol{\beta}_\tau$, training is an \textbf{LP}:
+      \[
+        \min_{\boldsymbol{\beta}_\tau, u^+, u^-} \sum_{i=1}^{N} \big(\tau u_i^+ + (1 - \tau) u_i^-\big)
+        \quad \text{s.t.} \quad \mathbf{x}_i^\top \boldsymbol{\beta}_\tau + u_i^+ - u_i^- = y_i, \;\; u_i^+, u_i^- \ge 0
+      \]
+    \end{block}
 \end{frame}
 
 \begin{frame}{Evaluating Uncertainty: Calibration vs. Sharpness}

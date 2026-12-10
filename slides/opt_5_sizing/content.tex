@@ -157,9 +157,8 @@
   \begin{itemize}
     \item Year 0:
       \begin{itemize}
-        \item CAPEX: -€1,000,000 (Initial Investment)
-        \item Funding: €1,000,000 (Loan/Equity)
-        \item Net Cash Flow: €0
+        \item CAPEX (project investment outflow): -€1,000,000
+        \item Net Project Cash Flow ($y=0$): -€1,000,000
       \end{itemize}
     \item Year 1:
       \begin{itemize}
@@ -241,9 +240,9 @@ NPV & 5.78E+05 & 3.88E+05 & 2.31E+05 & 9.90E+04 & -1.22E+04 \\
 \begin{frame}[allowframebreaks]{Setup}
 We are considering 
 \begin{itemize}
-    \item multi-year investment $y = 1, 2, \ldots, Y$ (initial investment at year $0$) %TODO
-    \item several scenarios $\omega \in \Omega$ with associated probabilities $P(\omega)$ to account for uncertainty %TODO
-    \item representative days, so a number $ppy$ of periods per year (same days for all scenarios) to decrease the computational burden %TODO 
+    \item multi-year investment $y = 1, 2, \ldots, Y$ (initial investment at year $0$)
+    \item several scenarios $\omega \in \Omega$ with associated probabilities $P(\omega)$ to account for uncertainty
+    \item representative days, with $ppy$ periods per year (to keep the multi-year LP/MILP tractable)
 \end{itemize}
 Hence we are maximizing the \textbf{expected NPV}
 \begin{align}
@@ -275,7 +274,7 @@ The sizing problem can be seen as an operational planning problem extended over 
 \end{itemize}
 
 \begin{block}{Example: PV installation sizing (no reinvestment)}
-Assuming the PV generation is maximum 10 kW at time $t_1$ for a PV installation of 20 KWp, we constrain the PV power produced at $t_1$ with 
+Assuming the PV generation is maximum 10 kW at time $t_1$ for a PV installation of 20 kWp, we constrain the PV power produced at $t_1$ with 
 \begin{equation}
     p^{PV}_{t_1} \leq \frac{10}{20} C^{PV} \label{eq:sizing_PV_t1}
 \end{equation} with $C^{PV}$ a new variable of the optimization problem, instead of 
@@ -325,26 +324,26 @@ The public grid connection cost  $\mu_{\text{con-cost}}$ is typically proportion
 
 
 \begin{frame}{Reinvestment, capacity update}
-We can apply a similar principle to compute reinvestment in devices, e.g. in device $d$ in year $y$, $\lambda_{d, y}^{\text{ri}}$, and thus to compute the total reinvestment cost in year $y$, $RI_y$. %TODO scenario \omega
+We apply a similar principle to compute reinvestment in device $d$ in year $y$ under scenario $\omega$, $\lambda_{d, y, \omega}^{\text{ri}}$, and total reinvestment cost $RI_{y,\omega}$.
 
-We can also consider that some devices have a limited lifetime $T_d$ and account for that in the total capacity at year $y$: 
-$$\lambda_{d, y}^{\text{tot}} = \sum_{y'=y-T_d}^y \lambda_{d, y'}^{\text{ri}} + (\lambda_{d} \text{ if } y < T_d)$$
+Accounting for finite device lifetime $T_d$, the active installed capacity in year $y$ is:
+$$\lambda_{d, y, \omega}^{\text{tot}} = \sum_{y'=\max(1,\, y-T_d+1)}^{y} \lambda_{d, y', \omega}^{\text{ri}} + (\lambda_{d} \text{ if } y < T_d)$$
 
-We then use $\lambda_{d, y}^{\text{tot}}$ as a bound in the constraints expressing the constraint on the power of devices in year $y$.
+We then use $\lambda_{d, y, \omega}^{\text{tot}}$ as the upper bound on device power/energy in year $y$.
 \end{frame}
 
 \begin{frame}[allowframebreaks]{OPEX and revenues}
 
-The costs and revenues related to the exchanges of energy with the grid during year $y$ and for scenario $\omega$ are calculated as follows:
-$$\mu^{\text{operation}}_{y, \omega} = \sum_{p=y\cdot ppy}^{(y+1)\cdot ppy} (i^\text{grid}_{p} \cdot \pi_{p, \omega}^{\text{import}}) w_p$$
-$$R_{y,\omega} =  \sum_{p=y\cdot ppy}^{(y+1)\cdot ppy} ({e}^\text{grid}_{p} \cdot \pi_{p,\omega}^{\text{export}}) w_p$$
-where $ppy$ is the number of periods per year\footnote{See section on representative days.}, $w_p$ the weight associated to period $p$, and $\ensuremath{i}^\text{grid}$ and $\ensuremath{e}^\text{grid}$ the energy imported from and exported to the grid. 
+The costs and revenues related to energy exchanges with the grid during year $y$ ($p \in \mathcal{P}_y = \{(y-1)\cdot ppy, \dots, y\cdot ppy - 1\}$) for scenario $\omega$ are:
+$$\mu^{\text{operation}}_{y, \omega} = \sum_{p \in \mathcal{P}_y} (i^\text{grid}_{p,\omega} \cdot \pi_{p, \omega}^{\text{import}}) w_p$$
+$$R_{y,\omega} =  \sum_{p \in \mathcal{P}_y} ({e}^\text{grid}_{p,\omega} \cdot \pi_{p,\omega}^{\text{export}}) w_p$$
+where $ppy$ is the number of periods per year\footnote{See section on representative days.}, $w_p$ the weight associated to period $p$, and $i^\text{grid}, e^\text{grid}$ the energy imported from and exported to the grid. 
 
-The OPEX can also include 
+Total annual OPEX $O_{y,\omega} = \mu^{\text{operation}}_{y,\omega} + \mu^{\text{maint}}_{y,\omega} + \mu^{\text{con-fee}}_{y} + \mu^{\text{peak}}_{y,\omega}$ includes:
 \begin{itemize}
-    \item yearly maintenance costs, e.g. as a percentage of the investment % TODO
-    \item yearly public grid connection fees % TODO
-    \item peak power costs. % TODO
+    \item yearly maintenance costs $\mu^{\text{maint}}_{y,\omega} = \sum_{d,c} \pi^{\text{maint}}_{d,c} \lambda_{d,c} + \dots$
+    \item yearly public grid connection fees $\mu^{\text{con-fee}}_y = \mu^{\text{con-fee,fix}} + \mu^{\text{con-fee,prop}}\kappa^{\text{init}}$
+    \item peak power costs $\mu^{\text{peak}}_{y,\omega} = \pi^{\text{peak}} \peak_{y,\omega}$ with $i^{\text{grid}}_{p,\omega}/\Delta_t \le \peak_{y,\omega}$.
 \end{itemize}
 \end{frame}
 
@@ -394,10 +393,9 @@ Therefore, the power generated by the PV together with the power discharged from
 \begin{align}
     &\sum_{g \in \mathcal{G}}  \theta_{g,p} + \sum_{b \in \mathcal{B}} \theta_{b,p}^{-} \leq \sum_{i \in \mathcal{I}} \lambda_{i,y}^{\text{us-cap}} & \forall  p \in \mathcal{P}
 \end{align}
-The inverters usable-capacity must be at least half of the PV capacity, although in practice care should be taken so as to avoid excessive voltages and currents on the DC side, depending on the particular inverter selected and PV strings topology:
+The inverters usable-capacity must be at least half of the PV capacity:
 \begin{align}
-    &\sum_{i \in \mathcal{I}} \lambda_{i, y}^{\text{us-cap}} \geq \frac{\sum_{g \in \mathcal{G}}  \lambda_{g} + \sum_{x=2}^{y}
-\lambda_{g, x}^{\text{ri}} }{2} &  \forall  y \in \mathcal{Y}
+    &\sum_{i \in \mathcal{I}} \lambda_{i, y, \omega}^{\text{us-cap}} \geq \frac{1}{2}\sum_{g \in \mathcal{G}} \lambda_{g, y, \omega}^{\text{tot}} & \forall y \in \mathcal{Y}, \forall \omega \in \Omega
     \label{Constraint:inverter_pv}
 \end{align}
 \end{frame}
@@ -412,10 +410,10 @@ As the battery capacity fades with time and usage, the charging and discharging 
 where $o_b^{+, \text{max}}$ and $o_b^{-, \text{max}}$ are the charge and discharge C-rate of the BESS.
 
 
-The evolution of the state of charge of the BESS $s_{b,p}$ is therefore governed by the following constraints:
+The evolution of the state of charge of the BESS $s_{b,p}$ is governed by (with all operational powers $\theta_{b,p}^\pm, \theta_{g,p}, i^{\text{grid}}_p, e^{\text{grid}}_p \ge 0$):
 \begin{align}
-     &s_{b,p} = s_{b, p-1} + (\theta_{b,p}^+ \cdot \eta_b^+ - \frac{\theta_{b,p}^-}{\eta_b^-}) \Delta_t  \\
-     &s_{b,p} \leq \lambda^\text{us-cap}_{b,p}  \\
+     &s_{b,p} = s_{b, p-1} + \left(\theta_{b,p}^+ \cdot \eta_b^+ - \frac{\theta_{b,p}^-}{\eta_b^-}\right) \Delta_t  \\
+     &\underline{S}_b\,\lambda^\text{us-cap}_{b,p} \leq s_{b,p} \leq \bar{S}_b\,\lambda^\text{us-cap}_{b,p}  \\
      &\forall  b \in \mathcal{B}, \forall  p \in \mathcal{P} \notag
 \end{align}
 where $\eta_b^+$ and $\eta_b^-$ are the charging and discharging efficiencies of the BESS.
@@ -424,24 +422,11 @@ The initial state of charge is initialized arbitrarily:
 $$s_{b,0} = \frac{\lambda_b}{2}$$
 
 \subsubsection{Battery degradation rule}
-The degradation of the usable capacity of the BESS is supposed to be a linear function of the number of cycles. 
-One complete charge/discharge cycle is assumed to occur per day. When the maximum number of cycles $nc_{b,\text{max}}$ is reached the BESS is removed from the system and can be replaced by a new one:
+The usable capacity of the BESS degrades linearly with cycle count $nc_{b, y, p}$ (approximated exogenously here; endogenous throughput-based degradation can also be added via linear wear cost):
 \begin{align}
- &\textbf{~if~} nc_{1, b, p} \leq nc_{b,\text{max}}: \textbf{~~~~~~~~~~~~}\forall  b \in \mathcal{B}, \forall  p \in \mathcal{P} \notag\\
-     &\textbf{~~~~}\lambda^\text{us-cap}_{b,p} = \left(\frac{us_{b,\text{min}} - 1}{nc_{b,\text{max}}} \cdot nc_{1, b, p} + 1\right)  \lambda_b + \lambda^\text{ri-us-cap}_{b,p} \\
-&\textbf{~else~}: \notag \\
-    &\textbf{~~~~} \lambda^\text{us-cap}_{b,p} = \lambda^\text{ri-us-cap}_{b,p}
+ \lambda^\text{us-cap}_{b,p} &= \alpha_{1,b,p}\,\lambda_b + \sum_{y=2}^{y_p} \alpha_{y,b,p}\,\lambda_{b,y}^{\text{ri}}, \qquad \forall b \in \mathcal{B}, \forall p \in \mathcal{P} \\
+ \text{where } \alpha_{y,b,p} &= \begin{cases} 1 - \dfrac{1 - us_{b,\min}}{nc_{b,\max}} nc_{b,y,p} & \text{if } nc_{b,y,p} \le nc_{b,\max}, \\ 0 & \text{otherwise.} \end{cases} \notag
 \end{align}
-where $nc_{1, b, p}$ is the number of cycles at period $p$ of the initial BESS investment $b$ (at year 1), $us_{b,\text{min}}$ the minimum usable capacity achieved when the number of cycles is maximum, and $\lambda^\text{ri-us-cap}_{b,p}$ the added usable capacity provided by the reinvestments.
-The latter is derived by adding up all the reinvested capacities from period 1 to $p$ and computing their degradation using the same procedure as above:
-\begin{align}
- &\textbf{~for~} y \in \mathcal{Y}[2, y_p]: \textbf{~~~~~~~~~~~~}\forall  b \in \mathcal{B}, \forall  p \in \mathcal{P} \notag\\ 
- &\textbf{~~~~}\textbf{~if~} nc_{b,y, p} \leq nc_{b,\text{max}}: \notag\\
-     &\textbf{~~~~~~~~}\lambda^\text{ri-us-cap}_{b,p} \mathrel{+}= (\frac{us_{b,\text{min}} - 1}{nc_{b,\text{max}}} \cdot nc_{b, y, p} + 1) \cdot \lambda_{b,y}^{\text{ri}}  \\
-&\textbf{~~~~~else~}: \notag \\
-    &\textbf{~~~~~~~~} \lambda^\text{ri-us-cap}_{b,p} \mathrel{+}= 0
-\end{align}
-where $y_p$ is the year of period $p$ and $\lambda_{b,y,\omega}^{\text{ri}}$ the reinvestment BESS capacity at year $y$.
 \end{frame}
 
 
@@ -463,10 +448,11 @@ where $y_p$ is the year of period $p$ and $\lambda_{b,y,\omega}^{\text{ri}}$ the
 \end{frame}
 
 \begin{frame}{Salvage Value Rule (Finite Duration)}
-  \begin{itemize}
-    \item Residual value of assets at the end of the project's lifespan.
-    \item Must consider component degradation and market value.
-    \item Requires accurate estimation of asset lifespan and disposal costs.
+  \begin{itemize}\small
+    \item Residual value of assets at the end of horizon $Y$ avoids under-investing near year $Y$:
+      \[
+        SV_\omega = \sum_{d \in \mathcal{D}} \sum_{y \in \mathcal{Y}} \frac{\max(0,\, y + T_d - 1 - Y)}{T_d} \, \pi^{\text{capex}}_d \, \lambda^{\text{ri}}_{d,y,\omega}
+      \]
   \end{itemize}
 \end{frame}
 
@@ -733,16 +719,16 @@ $$s_d^{init} = s_d^{end}, \forall d \in days.$$
     \item $\pi_{d, c}^{\text{maint}}$ maintenance index $c$  of device $d$ (\texteuro/kW - kWh)
     \item $\pi_p^{\text{export}}$ Export electricity price (\texteuro/kWh)
     \item $\pi_p^{\text{import}}$ Import electricity price (\texteuro/kWh)
-    \item $\underline{\lambda_{d,c}}$, $\overline{\lambda_{d,c}}$ Lower and upper capacity bound of the capex index $c$ for device $d$
+    \item $\underline{\Lambda_{d,c}}$, $\overline{\Lambda_{d,c}}$ Lower and upper capacity bound of the capex index $c$ for device $d$
     \item $w_p$ representative day weight of period $p$
-    \item $o^{\text{prod-pu}}_g$ Per unit power generated of RES generator $g$ (kW)
-    \item $o^{+, \text{max}}$, $o^{-,\text{max}}$ Charge and discharge C-rate of BESS (-)
+    \item $o^{\text{prod-pu}}_g$ Per unit power generated of RES generator $g$ (kW/kWp)
+    \item $o^{+, \text{max}}$, $o^{-,\text{max}}$ Charge and discharge C-rate of BESS ($\text{h}^{-1}$)
 \end{itemize}
 \begin{itemize}
     \item $\zeta^\text{cons}_p$ Overall consumption power (kW)
     \item $\eta_b^+$, $\eta_b^-$ BESS charging and discharging efficiencies (-)
-    \item $nc_{b,\text{max}}$ BESS Maximum number of cycle 
-    \item $nc_{b,y, p}$ Number of cycle at period $p$ of BESS $b$ installed at year $y$
+    \item $nc_{b,\text{max}}$ BESS Maximum number of cycles 
+    \item $nc_{b,y, p}$ Number of cycles at period $p$ of BESS $b$ installed at year $y$
     \item $us_{b,\text{min}}$ Minimum usable capacity
     \item $\kappa^{\text{init}}$ Actual grid capacity contracted with the distribution system operator
     \item $o^{\text{min}}$, $o^{\text{max}}$ Minimum stable generation and maximum output of diesel generator $g$
@@ -760,7 +746,7 @@ $$s_d^{init} = s_d^{end}, \forall d \in days.$$
     \item $\ensuremath{e}^\text{grid}$ Energy export to the grid (kWh)
     \item $\theta$ Power generated / exchanged (kW)
     \item $\theta_b^+$; $\theta_b^-$ Battery charging and discharging power (kW)
-    \item $\lambda^\text{us-cap}_{b,p}$ BESS usable capacity (kW)
+    \item $\lambda^\text{us-cap}_{b,p}$ BESS usable capacity (kWh)
     \item $s_{b,p}$ BESS state of charge (kWh)
     \item $\lambda^\text{ri-us-cap}_{b,p}$ Usable capacity provided by BESS reinvestments
     \item $\lambda_{b,y}^{\text{ri}}$ BESS reinvestment at year $y$

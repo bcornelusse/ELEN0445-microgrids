@@ -1,0 +1,11 @@
+numpy>=1.24
+scipy>=1.10
+pandas>=2.0
+matplotlib>=3.7
+pyomo>=6.7
+highspy>=1.7
+pyyaml>=6.0
+jupyter
+nbformat
+nbconvert
+pytest>=8.0

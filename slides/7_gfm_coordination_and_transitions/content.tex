@@ -1,0 +1,509 @@
+\titleframe
+
+% -----------------------------------------------------------------------------
+% Learning Objectives & Outline
+% -----------------------------------------------------------------------------
+\begin{frame}{Learning Objectives}
+  \begin{block}{By the end of this lecture, you will be able to:}
+    \begin{enumerate}\small
+      \item \textbf{Distinguish} Grid-Following (GFL), Grid-Supporting, and Grid-Forming (GFM) control strategies and explain why weak/islanded grids require GFM converters.
+      \item \textbf{Design} a GFM cascaded voltage/current architecture with \textbf{virtual impedance} for $R/X$ decoupling and overcurrent protection.
+      \item \textbf{Derive \& apply} primary $P\text{--}f$, $Q\text{--}V$, and DC-bus ($P\text{--}V_{\text{dc}}$) droop sharing, $P/f$ PV curtailment, $Q(V)$ support, and Virtual Synchronous Machines (VSM).
+      \item \textbf{Analyze} inrush softstart, islanding detection, grid-code protection (Synergrid C10/11), and \textbf{Synchrocheck} 4-state active reconnection.
+      \item \textbf{Synthesize} real-time coordination in AC and Hybrid microgrids (B37 / Typhoon-HIL testbench).
+    \end{enumerate}
+  \end{block}
+\end{frame}
+
+\begin{frame}{Outline}
+  \tableofcontents
+\end{frame}
+
+% =============================================================================
+\section{Grid-Forming vs. Grid-Following Paradigm}
+% =============================================================================
+
+\begin{frame}{Grid-Forming (GFM) vs. Grid-Following (GFL)}
+  \vspace{-0.5em}
+  {\footnotesize
+  \begin{itemize}\setlength{\itemsep}{0pt}
+    \item \textbf{GFM} and \textbf{GFL} are \textbf{control strategies}, not distinct converter hardware topologies!
+    \item The same bidirectional VSC can switch dynamically between GFL and GFM depending on grid status.
+  \end{itemize}}
+  \vspace{0.1em}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \centering
+      \textbf{Grid-Forming (GFM / GFOR)}\\
+      \textit{\scriptsize ``I am forming an AC voltage source''}\\[0.15em]
+      \includegraphics[width=0.62\textwidth,height=0.22\textheight,keepaspectratio]{gfor.pdf}
+      \begin{itemize}\scriptsize\setlength{\itemsep}{1pt}
+        \item Acts as a controlled \textbf{AC Voltage Source} ($E_{\text{ref}}, f_{\text{ref}}$) behind low output impedance.
+        \item Establishes bus voltage \& frequency in islanded grids.
+        \item Requires a controllable energy buffer on DC (battery, fuel cell, supercap).
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \centering
+      \textbf{Grid-Following (GFL / GFOL)}\\
+      \textit{\scriptsize ``I am following an existing voltage source''}\\[0.15em]
+      \includegraphics[width=0.62\textwidth,height=0.22\textheight,keepaspectratio]{gfol.pdf}
+      \begin{itemize}\scriptsize\setlength{\itemsep}{1pt}
+        \item Acts as a controlled \textbf{AC Current Source} ($P_{\text{ref}}, Q_{\text{ref}}$).
+        \item Relies on PLL sensing a stiff, low-distortion voltage ($V_g, f_g$).
+        \item Cannot operate alone in an islanded grid without a voltage-forming source!
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Why Do Weak Grids \& Microgrids Need GFM?}
+  \vspace{-0.4em}
+  \begin{columns}[T]
+    \begin{column}{0.54\textwidth}
+      \begin{itemize}\footnotesize
+        \item Today, most PV and wind converters are \textbf{GFL controlled}.
+        \item As synchronous generators retire ($\searrow$) and converter-interfaced DERs grow ($\nearrow$):
+          \begin{itemize}\scriptsize
+            \item Rotational inertia $H$ drops $\implies$ faster frequency swings (high $|\text{RoCoF}|$).
+            \item Short-Circuit Ratio ($\text{SCR} = S_{\text{sc}}/S_{\text{inv}}$) drops $\implies$ PLL instability in weak grids.
+          \end{itemize}
+        \item \textbf{Grid-Supporting Converters} [1]:
+          \begin{itemize}\scriptsize
+            \item Current-source (GFL-based) or voltage-source (GFM-based) with outer droop loops aiding $V, f$.
+          \end{itemize}
+        \item \textbf{Key GFM hardware challenge:} Unlike synchronous machines ($5\text{--}7\times I_{\text{nom}}$ fault current), semiconductors trip at $\sim 1.2\text{--}1.5\times I_{\text{nom}}$!
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.44\textwidth}
+      \centering
+      \begin{tikzpicture}[
+        scale=0.88, transform shape,
+        box/.style={draw, rounded corners=2pt, minimum width=3.8cm, minimum height=0.72cm, align=center, font=\scriptsize},
+        arr/.style={-{Stealth[length=2mm]}, thick}
+      ]
+        \node[box, fill=gray!12] (sg) at (0,3.0) {\textbf{Legacy Grid (Synchronous)}\\High inertia $H$, stiff $V/f$, $I_{\text{fault}} \approx 6\,I_n$};
+        \node[box, fill=orange!12] (weak) at (0,1.65) {\textbf{Weak / Islanded Grid}\\Low SCR, zero physical inertia,\\GFL PLL loses synchronism};
+        \node[box, fill=teal!12] (gfm) at (0,0.2) {\textbf{GFM Solution}\\Controlled $E\angle\delta$ + Virtual Impedance +\\Droop / VSM + Fast $I_{\max}$ Limiting};
+        \draw[arr] (sg) -- (weak);
+        \draw[arr] (weak) -- (gfm);
+      \end{tikzpicture}
+      \vspace{0.2em}
+      {\scriptsize Standards driving GFM adoption: \textbf{IEEE 2800-2022}, ENTSO-E GFM specs, VDE-AR-N 4120.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =============================================================================
+\section{GFM Inner Loops \& Virtual Impedance}
+% =============================================================================
+
+\begin{frame}{GFM Cascaded Voltage--Current Control \& Virtual Impedance}
+  \vspace{-0.5em}
+  \begin{columns}[T]
+    \begin{column}{0.52\textwidth}
+      \begin{itemize}\scriptsize
+        \item Unlike open-loop $V/f$ control, practical GFM uses an \textbf{LC filter} with a cascaded loop structure:
+          \begin{enumerate}\scriptsize
+            \item \textbf{Outer power/droop loop:} Generates $(E_{\text{ref}}, \omega_{\text{ref}})$.
+            \item \textbf{Virtual impedance:} Adjusts reference $E_{\text{ref}}' = E_{\text{ref}} - (R_v + j\omega L_v) I_{o,dq}$ (zero physical losses!).
+            \item \textbf{Voltage PI loop:} Regulates $V_{o,dq} \to E_{\text{ref}}'$ and outputs $I_{L,dq}^*$.
+            \item \textbf{Inner current PI loop + saturation:} Clamps $\|I_{L,dq}^*\| \le I_{\max}$ to protect semiconductors during faults!
+          \end{enumerate}
+      \end{itemize}
+      \begin{block}{Why Virtual Impedance $Z_v = R_v + s L_v$?}
+        \scriptsize Makes output impedance inductive even on resistive LV cables (decoupling $P$ and $Q$) and damps fault currents.
+      \end{block}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \centering
+      \begin{tikzpicture}[
+        scale=0.80, transform shape,
+        block/.style={draw, rectangle, minimum height=0.62cm, minimum width=1.1cm, align=center, font=\scriptsize, fill=teal!8},
+        sum/.style={draw, circle, inner sep=0.5pt, minimum size=0.38cm, font=\scriptsize},
+        arr/.style={-{Stealth[length=1.8mm]}, thick}
+      ]
+        \node[block, fill=orange!12] (droop) at (0,2.1) {Droop /\\VSM};
+        \node[sum, right=0.4cm of droop] (s1) {$\Sigma$};
+        \node[block, below=0.6cm of s1, fill=blue!8] (zv) {$Z_v(s)$};
+        \node[sum, right=0.4cm of s1] (s2) {$\Sigma$};
+        \node[block, right=0.35cm of s2] (vpi) {Voltage\\PI};
+        \node[block, below=0.6cm of vpi, fill=red!10] (sat) {Current\\Limiter};
+        \node[block, left=0.4cm of sat] (ipi) {Current\\PI};
+        \node[block, left=0.4cm of ipi, fill=gray!12] (pwm) {PWM +\\LC Filter};
+
+        \draw[arr] (droop) -- node[above,font=\scriptsize]{$E_0$} (s1);
+        \draw[arr] (zv) -- node[right,font=\scriptsize]{$-Z_v I_o$} (s1);
+        \draw[arr] (s1) -- (s2);
+        \draw[arr] (s2) -- (vpi);
+        \draw[arr] (vpi) -- node[right,font=\scriptsize]{$I_L^*$} (sat);
+        \draw[arr] (sat) -- (ipi);
+        \draw[arr] (ipi) -- node[above,font=\scriptsize]{$E^*$} (pwm);
+        \draw[arr] (pwm.south) -- ++(0,-0.45) -| node[pos=0.25,below,font=\scriptsize]{$V_o, I_o$ measurements} (zv.south);
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =============================================================================
+\section{Primary Droop Control, Frequency Shifting \& VSM}
+% =============================================================================
+
+\begin{frame}{Power Flow Coupling Across a Line Impedance}
+  \vspace{-0.5em}
+  \begin{columns}[T]
+    \begin{column}{0.52\textwidth}
+      \begin{itemize}\scriptsize
+        \item Consider an inverter voltage $E\angle\delta$ connected to bus $V\angle 0$ via impedance $Z\angle\theta_z = R + jX$:
+          \begin{align*}
+            P &= \frac{EV}{Z}\cos(\theta_z - \delta) - \frac{V^2}{Z}\cos\theta_z \\
+            Q &= \frac{EV}{Z}\sin(\theta_z - \delta) - \frac{V^2}{Z}\sin\theta_z
+          \end{align*}
+        \item \textbf{Inductive network ($X \gg R$, $\theta_z \approx 90^\circ$, small $\delta$):}
+          \[
+            \mathbf{P \approx \frac{E V}{X}\delta}, \qquad \mathbf{Q \approx \frac{E(E - V)}{X}}
+          \]
+          $\implies P$ couples with angle $\delta$ (frequency), $Q$ with voltage $E$!
+        \item \textbf{Resistive LV lines ($R \gg X$, $\theta_z \approx 0^\circ$):} Coupling reverses ($P \propto E - V$, $Q \propto -\delta$) unless virtual inductance $L_v$ is added!
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \centering
+      \begin{circuitikz}[scale=0.72, transform shape, american]
+        \draw (0,0) node[ground]{} to[sV, l=$E\angle\delta$] (0,2.5) to[R, l=$R$] (2.0,2.5) to[L, l=$jX$] (4.0,2.5) to[open, v=$V\angle 0$, o-o] (4.0,0) node[ground]{};
+        \draw[->] (1.3,3.0) -- (2.7,3.0) node[midway,above,font=\scriptsize]{$P + jQ$};
+      \end{circuitikz}
+      \vspace{0.3em}
+      \begin{block}{Why Droop Instead of Direct Voltage Fixing?}
+        \scriptsize If two parallel GFM inverters set slightly different fixed frequencies or voltages without droop, tiny discrepancies trigger massive circulating currents!
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Primary $P\text{--}f$ and $Q\text{--}V$ Droop Control \& Power Sharing}
+  \vspace{-0.5em}
+  \begin{columns}[T]
+    \begin{column}{0.52\textwidth}
+      \begin{block}{Standard Inductive Droop Laws}
+        \scriptsize
+        \[
+          f_{\text{ref}} = f_0 - m_p\,(P - P_0), \qquad E_{\text{ref}} = E_0 - n_q\,(Q - Q_0)
+        \]
+        where $m_p = \frac{\Delta f_{\max}}{P_{\text{nom}}}$ [Hz/W] and $n_q = \frac{\Delta V_{\max}}{Q_{\text{nom}}}$ [V/var].
+      \end{block}
+      \begin{itemize}\scriptsize
+        \item \textbf{Decentralized proportional sharing:} In steady state, all parallel GFM units share a common frequency $f_{\text{sys}}$:
+          \[
+            m_{p,1}\,\Delta P_1 = m_{p,2}\,\Delta P_2 \implies \frac{\Delta P_1}{\Delta P_2} = \frac{P_{\text{nom},1}}{P_{\text{nom},2}}
+          \]
+        \item \textbf{Trade-off:} Primary droop introduces a steady-state deviation $\Delta f$, restored by a slower \textbf{secondary controller} (Module 3).
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \centering
+      \begin{tikzpicture}[scale=0.72, transform shape]
+        \draw[->] (0,0) -- (4.8,0) node[right,font=\scriptsize]{$P$};
+        \draw[->] (0,0) -- (0,3.0) node[above,font=\scriptsize]{$f$};
+        \draw[thick, blue!80!black] (0.2,2.6) -- (4.2,1.0) node[right,font=\scriptsize]{Unit 1};
+        \draw[thick, teal!80!black] (0.2,2.6) -- (2.6,1.0) node[below,font=\scriptsize]{Unit 2};
+        \draw[dashed, red!75!black] (0,1.8) node[left,font=\scriptsize]{$f_{\text{sys}}$} -- (4.2,1.8);
+        \draw[dotted] (2.2,1.8) -- (2.2,0) node[below,font=\scriptsize]{$P_1$};
+        \draw[dotted] (1.4,1.8) -- (1.4,0) node[below,font=\scriptsize]{$P_2$};
+        \node[left,font=\scriptsize] at (0,2.6) {$f_0$};
+      \end{tikzpicture}
+      \vspace{0.15em}
+      \begin{exampleblock}{Worked Example: Parallel Sharing}
+        \scriptsize Unit 1 (\SI{20}{kW}) \& Unit 2 (\SI{10}{kW}) both have $\Delta f_{\max} = \SI{0.5}{Hz}$ at $P_{\text{nom}}$ ($f_0=\SI{50.0}{Hz}$). For a \SI{15}{kW} load ($P_0=0$):
+        $P_1 = \SI{10}{kW}$, $P_2 = \SI{5}{kW}$, $f_{\text{sys}} = 50.0 - 0.5\times\frac{10}{20} = \SI{49.75}{Hz}$.
+      \end{exampleblock}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{DC \& Hybrid Microgrid Real-Time Sharing ($P\text{--}V_{\text{dc}}$ Droop)}
+  \vspace{-0.4em}
+  \begin{columns}[T]
+    \begin{column}{0.53\textwidth}
+      \begin{block}{Autonomous Sharing Without Frequency}
+        \scriptsize
+        \begin{itemize}\setlength{\itemsep}{2pt}
+          \item In a DC microgrid or Hybrid DC sub-bus (Lecture 2 \& Lecture 5 converters), frequency does not exist—\textbf{DC bus voltage $V_{\text{dc}}$} acts as the global coordination signal!
+          \item Each parallel DC--DC converter / Interlinking Converter regulates:
+            \[
+              V_{\text{dc},i}^* = V_{\text{dc},0} - R_{d,i}\,(P_i - P_{0,i}) \quad \Longleftrightarrow \quad R_{d,1}\,\Delta P_1 = R_{d,2}\,\Delta P_2
+            \]
+          \item \textbf{Hybrid Interlinking Converter (IC):} Transfers power proportional to normalized frequency vs.\ DC-voltage deviation ($\Delta\bar{f} - \Delta\bar{V}_{\text{dc}}$) so both subgrids share reserves!
+        \end{itemize}
+      \end{block}
+    \end{column}
+    \begin{column}{0.44\textwidth}
+      \centering
+      \begin{tikzpicture}[scale=0.72, transform shape]
+        \draw[->] (0,0) -- (4.8,0) node[right,font=\scriptsize]{$P$};
+        \draw[->] (0,0) -- (0,3.0) node[above,font=\scriptsize]{$V_{\text{dc}}$};
+        \draw[thick, blue!80!black] (0.2,2.6) -- (4.2,1.1) node[right,font=\scriptsize]{BESS 1};
+        \draw[thick, teal!80!black] (0.2,2.6) -- (2.5,1.1) node[below,font=\scriptsize]{BESS 2};
+        \draw[dashed, red!75!black] (0,1.85) node[left,font=\scriptsize]{$V_{\text{dc,bus}}$} -- (4.2,1.85);
+        \draw[dotted] (2.2,1.85) -- (2.2,0) node[below,font=\scriptsize]{$P_1$};
+        \draw[dotted] (1.35,1.85) -- (1.35,0) node[below,font=\scriptsize]{$P_2$};
+        \node[left,font=\scriptsize] at (0,2.6) {$V_{\text{dc},0}$};
+      \end{tikzpicture}
+      \vspace{0.2em}
+      \begin{alertblock}{Key Trade-Off vs.\ AC Droop}
+        \scriptsize Unlike AC frequency ($f$ identical everywhere), DC line resistance drops voltage locally, slightly coupling sharing accuracy with cable impedance.
+      \end{alertblock}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Frequency-Shifting Control ($P/f$ Curtailment in Islanded Mode)}
+  \vspace{-0.4em}
+  \begin{columns}[T]
+    \begin{column}{0.53\textwidth}
+      \begin{itemize}\scriptsize
+        \item In an islanded AC-coupled microgrid (like B37), what happens if $P_{\text{pv}} > P_{\text{load}}$ and the battery is already \textbf{full}?
+        \item The GFM master (Victron) raises AC bus frequency $f_{\text{meas}}$ above \SI{50}{Hz}; the GFL PV inverter (Sunny Boy) senses $f_{\text{meas}}$ and curtails linearly (EN 50549 / C10/11):
+      \end{itemize}
+      {\footnotesize
+      \[
+        P_{\text{pv}}(f) =
+        \begin{cases}
+          P_{\max} & \text{if } f_{\text{meas}} \le f_{\text{start}} \\
+          P_{\max}\!\left[1 - \dfrac{f_{\text{meas}} - f_{\text{start}}}{f_{\text{stop}} - f_{\text{start}}}\right] & \text{if } f_{\text{start}} < f_{\text{meas}} < f_{\text{stop}} \\
+          0 & \text{if } f_{\text{meas}} \ge f_{\text{stop}}
+        \end{cases}
+      \]}
+      {\scriptsize B37 Typhoon-HIL lab values: $f_{\text{start}} = \SI{50.2}{Hz}$, $f_{\text{stop}} = \SI{52.7}{Hz}$.}
+    \end{column}
+    \begin{column}{0.44\textwidth}
+      \centering
+      \begin{tikzpicture}[scale=0.76, transform shape]
+        \draw[->] (0,0) -- (5.0,0) node[right,font=\scriptsize]{$f_{\text{meas}}$ [Hz]};
+        \draw[->] (0,0) -- (0,3.0) node[above,font=\scriptsize]{$P_{\text{pv}}$};
+        \draw[ultra thick, orange!85!black] (0.2,2.4) -- (1.6,2.4) -- (3.8,0) -- (4.7,0);
+        \draw[dashed, gray] (1.6,2.4) -- (1.6,0) node[below,font=\scriptsize]{$50.2$};
+        \node[below,font=\scriptsize] at (3.8,0) {$52.7$};
+        \node[below,font=\scriptsize] at (0.6,0) {$50.0$};
+        \node[left,font=\scriptsize] at (0,2.4) {$P_{\max}$};
+        \node[font=\scriptsize, align=center] at (2.8,2.0) {Linear\\curtailment\\zone};
+      \end{tikzpicture}
+      \vspace{0.2em}
+      \begin{alertblock}{Communication-Free $P(f)$ \& $Q(V)$ Coordination}
+        \scriptsize
+        \begin{itemize}\setlength{\itemsep}{1pt}
+          \item Frequency acts as a universal broadcast signal on the AC bus—no data cable required between master and PV!
+          \item \textbf{Reactive Voltage Support (Synergrid C10/11 Annex D):} When local voltage stays $\le 105\%\,U_n$: $\cos\phi = 1$ ($Q=0$); if $V > 105\%\,U_n$: absorb $Q$ ($1 \ge \cos\phi > 0.9$ underexcited) to curb overvoltage.
+        \end{itemize}
+      \end{alertblock}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Virtual Synchronous Machine (VSM) \& Inertia Emulation}
+  \vspace{-0.5em}
+  \begin{columns}[T]
+    \begin{column}{0.54\textwidth}
+      \begin{itemize}\footnotesize
+        \item Pure algebraic droop responds instantaneously to power steps, offering zero inertial smoothing.
+        \item \textbf{Virtual Synchronous Machine (VSM)} emulates the mechanical swing equation of a synchronous rotor:
+          \[
+            J\omega_0 \frac{d\omega}{dt} = P_m - P_e - D_p(\omega - \omega_0)
+          \]
+          or equivalently with inertia constant $H$ (in seconds) in per-unit:
+          \[
+            2H \frac{d\bar{\omega}}{dt} = \bar{P}_m - \bar{P}_e - \frac{1}{m_p}(\bar{\omega} - 1)
+          \]
+        \item \textbf{Key equivalence:} Droop with a first-order low-pass measurement filter ($\tau_f s + 1$) is mathematically equivalent to a VSM with $2H = \tau_f / m_p$!
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.43\textwidth}
+      \begin{block}{Design Flexibility vs. Physics}
+        \begin{itemize}\scriptsize
+          \item Unlike a physical steel rotor, virtual inertia $H$ and damping $D_p$ are \textbf{software parameters} (limited only by DC-bus energy buffer and semiconductor current rating $I_{\max}$).
+          \item Suppresses $\text{RoCoF} = \frac{\Delta P}{2H S_{\text{nom}}}$ during sudden load switching or islanding events.
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =============================================================================
+\section{Softstart, Islanding \& Active Resynchronization}
+% =============================================================================
+
+\begin{frame}{Softstart \& Managing Inrush Transients}
+  \vspace{-0.5em}
+  \begin{alertblock}{Practical Commissioning Rule}
+    \scriptsize Never close a breaker or energize a converter without managing \textbf{magnetic and capacitive transient dynamics}!
+  \end{alertblock}
+  \vspace{0.1em}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \centering
+      \textbf{Magnetic Inrush Transient}\\[0.15em]
+      \includegraphics[width=0.85\textwidth,height=0.31\textheight,keepaspectratio]{images/magnetic_transient.jpeg}\\[0.15em]
+      {\scriptsize Transformer core saturation when energized at voltage zero-crossing ($5\text{--}10\times I_{\text{nom}}$).\\
+      \textbf{Mitigation:} Point-on-wave closing or closed-loop GFM \textbf{soft-start voltage ramp} ($0 \to V_{\text{nom}}$).}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \centering
+      \textbf{Capacitive Inrush Transient}\\[0.15em]
+      \includegraphics[width=0.85\textwidth,height=0.31\textheight,keepaspectratio]{images/capacitive_transient.jpeg}\\[0.15em]
+      {\scriptsize Uncharged DC-link capacitor $C_{\text{dc}}$ acts like a short circuit ($I = C_{\text{dc}}\frac{dV}{dt}$).\\
+      \textbf{Mitigation:} Pre-charge resistor $R_{\text{pre}}$ in series at startup, bypassed once $V_{\text{dc}} \approx V_{\text{bat}}$.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Islanding Detection \& Autonomous UPS Transition}
+  \begin{columns}[T]
+    \begin{column}{0.52\textwidth}
+      \begin{block}{Anti-Islanding Detection (Grid-Tied $\to$ Islanded)}
+        \begin{itemize}\footnotesize
+          \item \textbf{Passive methods:} Under/Over-Voltage (UV/OV), Under/Over-Frequency (UF/OF), RoCoF ($df/dt$), voltage phase jump (fast, but Non-Detection Zone when load matches generation).
+          \item \textbf{Active methods:} Active Frequency Drift (AFD), impedance injection (eliminate NDZ).
+          \item \textbf{Communication-based:} Transfer-trip from PCC relay / STS (fastest \& most reliable; $<4\text{--}8\text{ ms}$ STS swap!).
+        \end{itemize}
+      \end{block}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{block}{UPS Mode \& Load Shedding (Typhoon-HIL Phase 4)}
+        \begin{itemize}\footnotesize
+          \item Upon grid outage: open PCC contactor and switch Victron MultiPlus from \textbf{GFL} ($\text{Mode}=1$) to \textbf{GFM} ($\text{Mode}=0$) to sustain AC bus voltage \& frequency.
+          \item If battery drops below critical threshold (e.g. $\text{SoC} < 20\%$), trip the sheddable-load relay to preserve critical loads!
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Grid-Code Separation Settings \& Inverter-Dominated Protection}
+  \vspace{-0.4em}
+  \begin{columns}[c]
+    \begin{column}{0.52\textwidth}
+      \centering
+      \includegraphics[width=\textwidth,height=0.68\textheight,keepaspectratio]{images/settings_ASS.png}\\[0.15em]
+      {\tiny Synergrid C10/11 Annex C automatic separation limits.}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \begin{alertblock}{Protection in Inverter-Based Microgrids}
+        \begin{itemize}\footnotesize\setlength{\itemsep}{3pt}
+          \item \textbf{Mandatory trip windows:} DERs must disconnect within specified $(V, f, \Delta t)$ envelopes ($\le \SI{0.2}{s}\text{--}\SI{2}{s}$ under IEEE 1547 / C10/11).
+          \item \textbf{Low fault-current dilemma:} Synchronous generators feed $5\text{--}7\times I_{\mathrm{nom}}$ during short circuits (tripping standard overcurrent breakers), whereas inverters cap current at $\mathbf{1.2\text{--}1.5\times I_{\mathrm{nom}}}$!
+          \item \textbf{Solution:} Adaptive relay settings (grid-tied vs.\ islanded), undervoltage/directional relays, or active fault-current injection.
+        \end{itemize}
+      \end{alertblock}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Synchrocheck \& 4-State Active Grid Reconnection}
+  \vspace{-0.5em}
+  \begin{columns}[T]
+    \begin{column}{0.53\textwidth}
+      \begin{block}{Mandatory Synchrocheck Criteria (Synergrid C10/11)}
+        \scriptsize Reclosing the PCC contactor with mismatched voltage sources causes destructive current spikes. C10/11 requires continuously over $T_{\text{sync}} = \SI{0.5}{s}$:
+        \[
+          |\Delta V| < 5\%\,V_{\text{nom}}, \quad
+          |f_{\text{grid}} - f_{\text{inv}}| < \SI{0.1}{Hz}, \quad
+          |\theta_{\text{grid}} - \theta_{\text{inv}}| < 5^\circ
+        \]
+      \end{block}
+      \begin{itemize}\scriptsize\setlength{\itemsep}{1pt}
+        \item \textbf{1. Grid Detection:} Utility voltage returns within nominal bounds ($V_{\text{grid}}, f_{\text{grid}}$).
+        \item \textbf{2. Active Phase Matching:} Adjust $f_{\text{inv}}$ slightly (e.g., \SI{50.1}{Hz} vs \SI{50.0}{Hz}) so phase $\theta_{\text{inv}}$ drifts smoothly to catch $\theta_{\text{grid}}$ ($\Delta\theta \to 0$).
+        \item \textbf{3. Hold Verification:} All 3 criteria hold continuously for $T_{\text{sync}}$ (e.g., \SI{500}{ms}) $\to$ \texttt{Synchro\_OK = 1}.
+        \item \textbf{4. Bumpless Transition:} Close PCC contactor and switch inverter \textbf{GFM $\to$ GFL} simultaneously!
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \centering
+      \begin{tikzpicture}[
+        scale=0.82, transform shape,
+        st/.style={draw, rounded corners=3pt, minimum width=3.9cm, minimum height=0.78cm, align=center, font=\scriptsize, fill=blue!7},
+        arr/.style={-{Stealth[length=2mm]}, thick}
+      ]
+        \node[st, fill=gray!12] (s1) at (0,3.4) {\textbf{State 1: Grid Detection}\\Monitor $V_{\text{grid}}, f_{\text{grid}}$};
+        \node[st, fill=orange!12] (s2) at (0,2.2) {\textbf{State 2: Active Matching}\\Slip $f_{\text{inv}} = f_{\text{grid}} + \delta f$ until $\Delta\theta\to 0$};
+        \node[st, fill=yellow!15] (s3) at (0,1.0) {\textbf{State 3: Verification Timer}\\Hold $|\Delta V|, |\Delta f|, |\Delta\theta|$ for $T_{\text{sync}}$};
+        \node[st, fill=teal!14] (s4) at (0,-0.2) {\textbf{State 4: Close \& Switch}\\Close PCC + GFM $\to$ GFL};
+
+        \draw[arr] (s1) -- node[right,font=\tiny]{Grid OK} (s2);
+        \draw[arr] (s2) -- node[right,font=\tiny]{Within bounds} (s3);
+        \draw[arr] (s3) -- node[right,font=\tiny]{\texttt{Synchro\_OK=1}} (s4);
+        \draw[arr] (s3.west) -- ++(-0.4,0) |- node[pos=0.25,left,font=\tiny]{Drift out} (s2.west);
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =============================================================================
+\section{B37 Lab Synthesis, Summary \& References}
+% =============================================================================
+
+\begin{frame}{B37 Microgrid Synthesis: Grid-Connected vs. Islanded Mode}
+  \vspace{-0.4em}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \centering
+      \textbf{1. Grid-Connected Mode}\\[0.2em]
+      \begin{tikzpicture}[
+        scale=0.82, transform shape,
+        box/.style={draw, rounded corners=2pt, minimum width=2.4cm, minimum height=0.8cm, align=center, font=\scriptsize},
+        arr/.style={-{Stealth[length=1.8mm]}, thick}
+      ]
+        \node[box, fill=gray!14] (g) at (0,2.6) {Utility Grid\\(Stiff $V_g, f_g$)};
+        \node[box, fill=teal!10] (v) at (-1.7,0.9) {\textbf{Victron MultiPlus}\\GFL (Current Src)\\$P_{\text{ref}}$ from CC-CV / EMS};
+        \node[box, fill=yellow!15] (s) at (1.7,0.9) {\textbf{SMA Sunny Boy}\\GFL (Current Src)\\$P_{\text{ref}}$ from MPPT};
+        \node[box, fill=red!8] (l) at (0,-0.6) {Loads (Critical + Shed)};
+        \draw[thick, blue!70!black] (-2.9,1.8) -- (2.9,1.8);
+        \draw[arr] (g) -- (0,1.8);
+        \draw[arr] (v) -- (-1.7,1.8);
+        \draw[arr] (s) -- (1.7,1.8);
+        \draw[arr] (0,1.8) -- (l);
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \centering
+      \textbf{2. Islanded (UPS) Mode}\\[0.2em]
+      \begin{tikzpicture}[
+        scale=0.82, transform shape,
+        box/.style={draw, rounded corners=2pt, minimum width=2.4cm, minimum height=0.8cm, align=center, font=\scriptsize},
+        arr/.style={-{Stealth[length=1.8mm]}, thick}
+      ]
+        \node[box, fill=gray!8, dashed] (g) at (0,2.6) {PCC Open\\(No Utility Grid)};
+        \node[box, fill=blue!12] (v) at (-1.7,0.9) {\textbf{Victron MultiPlus}\\GFM (Voltage Src)\\$V/f$ + $I_{\max}$ + $f$ shift};
+        \node[box, fill=yellow!15] (s) at (1.7,0.9) {\textbf{SMA Sunny Boy}\\GFL (follows $f_{\text{bus}}$)\\Curtailed if $f > \SI{50.2}{Hz}$};
+        \node[box, fill=red!8] (l) at (0,-0.6) {Loads (Shed if $\text{SoC}<20\%$)};
+        \draw[thick, blue!70!black] (-2.9,1.8) -- (2.9,1.8);
+        \draw[dashed, red] (g) -- (0,1.95);
+        \draw[arr] (v) -- (-1.7,1.8);
+        \draw[arr] (s) -- (1.7,1.8);
+        \draw[arr] (0,1.8) -- (l);
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+  \vspace{0.2em}
+  \centering\scriptsize \textbf{Connecting to Module 3:} Primary control stabilizes $V$ and $f$ in $\sim\text{ms}$; \emph{who decides $P_{\text{ref}}$ and when to charge/discharge economically?} $\to$ \textbf{Secondary \& Tertiary Optimization!}
+\end{frame}
+
+\begin{frame}{Key Takeaways}
+  \begin{itemize}\small
+    \item \textbf{GFM} forms an AC voltage reference (necessary in islanded \& weak grids); \textbf{GFL} injects current synchronized to an existing voltage.
+    \item Practical GFM converters use \textbf{cascaded voltage/current loops + virtual impedance} to decouple $P, Q$ and strictly cap semiconductor fault currents.
+    \item \textbf{Real-time coordination:} Primary $P\text{--}f$ / $Q\text{--}V$ droop (AC) and $P\text{--}V_{\text{dc}}$ droop (DC) share load autonomously, while $P(f)$ shift (\SI{50.2}{Hz}--\SI{52.7}{Hz}) and $Q(V)$ coordinate GFL units without communication.
+    \item \textbf{Safe transitions} require softstart inrush control, C10/11 anti-islanding \& adaptive protection, and \textbf{4-state Synchrocheck reconnection} ($\Delta V < 5\%, \Delta\theta < 5^\circ, \SI{0.5}{s}$).
+    \item \textbf{Companion Python demos:} \texttt{examples/mod2\_dcdc\_and\_droop\_demo.py} \& \texttt{examples/mod2\_inverter\_control\_demo.py}.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{References}
+  \footnotesize
+  \begin{enumerate}
+    \item Rocabert, J., Luna, A., Blaabjerg, F., \& Rodríguez, P. (2012). Control of Power Converters in AC Microgrids. \emph{IEEE Transactions on Power Electronics}, 27(11), 4734--4749. \url{https://doi.org/10.1109/TPEL.2012.2199334}
+    \item Zhang, H., Xiang, W., Lin, W., \& Wen, J. (2021). Grid Forming Converters in Renewable Energy Sources Dominated Power Grid: Control Strategy, Stability, Application, and Challenges. \emph{Journal of Modern Power Systems and Clean Energy}, 9(6), 1239--1256. \url{https://doi.org/10.35833/MPCE.2021.000257}
+    \item IEEE Std 1547-2018: \emph{Standard for Interconnection and Interoperability of Distributed Energy Resources with Associated Electric Power Systems Interfaces}.
+    \item IEEE Std 2800-2022: \emph{Standard for Interconnection and Interoperability of Inverter-Based Resources (IBRs) Interconnecting with Associated Transmission Electric Power Systems}.
+  \end{enumerate}
+\end{frame}

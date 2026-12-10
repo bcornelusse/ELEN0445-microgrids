@@ -1,0 +1,36 @@
+\begin{circuitikz}[scale=0.66, transform shape, american]
+  % --- 1. BUCK ---
+  \node[font=\small\bfseries, text=tGreenBlue] at (2.0, 3.05) {Buck (Step-Down)};
+  \draw (-0.4, 2.0) node[left]{$V_{\mathrm{in}}$} to[short, o-] (0.7, 2.0)
+        to[Tnigfete, name=sw1] (2.0, 2.0) coordinate(bmid)
+        to[L, l=$L$, color=tGreenBlue] (3.6, 2.0) to[short, -o] (4.1, 2.0) node[right]{$V_{\mathrm{out}}$};
+  \draw (-0.4, 0.2) to[short, o-o] (4.1, 0.2);
+  \draw (2.0, 0.2) to[D, color=tOrange] (bmid);
+  \draw (3.6, 2.0) to[C, l=$C$] (3.6, 0.2);
+  \node[font=\scriptsize] at (1.35, 2.55) {$q_1$};
+
+  % --- 2. BOOST ---
+  \begin{scope}[shift={(6.0, 0)}]
+    \node[font=\small\bfseries, text=tOrange!90!black] at (2.0, 3.05) {Boost (Step-Up)};
+    \draw (0, 2.0) node[left]{$V_{\mathrm{in}}$} to[L, l=$L$, o-, color=tGreenBlue] (1.8, 2.0) coordinate(bomid)
+          to[D, color=tOrange] (3.5, 2.0) to[short, -o] (4.1, 2.0) node[right]{$V_{\mathrm{out}}$};
+    \draw (0, 0.2) to[short, o-o] (4.1, 0.2);
+    \draw (bomid) -- (1.8, 1.5) node[nigfete, anchor=D, name=sw2]{};
+    \draw (sw2.S) -- (1.8, 0.2);
+    \draw (3.5, 2.0) to[C, l=$C$] (3.5, 0.2);
+    \node[font=\scriptsize] at (2.3, 1.05) {$q_2$};
+  \end{scope}
+
+  % --- 3. BIDIRECTIONAL ---
+  \begin{scope}[shift={(12.0, 0)}]
+    \node[font=\small\bfseries, text=myRed] at (2.1, 3.05) {Bidirectional (BESS)};
+    \draw (0, 1.85) node[left]{$V_l$} to[L, l=$L$, o-, color=tGreenBlue] (2.0, 1.85) coordinate(bdmid);
+    \draw (0, 0.2) to[short, o-] (4.0, 0.2) to[short, -o] (4.4, 0.2);
+    \draw (2.4, 2.55) -- (2.4, 2.25) node[nigfete, anchor=D, name=qtop]{};
+    \draw (qtop.S) -- (2.4, 1.65) -- (2.4, 1.35) node[nigfete, anchor=D, name=qbot]{};
+    \draw (qbot.S) -- (2.4, 0.2);
+    \draw (bdmid) -- (2.4, 1.85);
+    \draw (2.4, 2.55) -- (4.0, 2.55) to[short, -o] (4.4, 2.55) node[right]{$V_h$};
+    \draw (3.7, 2.55) to[C, l=$C_h$] (3.7, 0.2);
+  \end{scope}
+\end{circuitikz}
