@@ -116,7 +116,7 @@
       \end{tabular}
       \vspace{0.25em}
       \begin{block}{Industry Trend}
-        \tiny Direct-drive PMSG (Type 4) eliminates gearbox wear and dominates both small microgrid wind ($<50\text{ kW}$) and giant offshore turbines ($5\text{--}15+\text{ MW}$).
+        \tiny Full-converter PMSG (Type 4), often direct-drive (no gearbox), is common both in small microgrid wind ($<50\text{ kW}$) and in large offshore turbines ($5\text{--}15+\text{ MW}$, direct-drive or medium-speed gearbox).
       \end{block}
       \vspace{0.1em}
       \videolink{https://youtu.be/JJr4PIuQp2w}{Wind Drivetrain}
@@ -148,7 +148,7 @@
   \end{columns}
 \end{frame}
 
-\subsection{Photovoltaic Generation}
+\section{Photovoltaic Generation}
 
 \begin{frame}{PV Effect, Cell Technologies \& Operating Conditions}
   \begin{columns}[T]
@@ -335,7 +335,7 @@
   \hfill\videolink{https://youtu.be/0ItjKs7aJFM}{MPPT Tracking Concept}
 \end{frame}
 
-\subsection{Fuel Cells}
+\section{Fuel Cells}
 
 \begin{frame}{Fuel Cells: Electrochemical Principle \& Technologies}
   \vspace{-0.4em}
@@ -389,7 +389,7 @@
   \end{columns}
 \end{frame}
 
-\subsection{Microturbines}
+\section{Microturbines}
 
 \begin{frame}{Microturbines: Recuperated Brayton Cycle \& CHP}
   \begin{columns}[c]
@@ -432,7 +432,7 @@
   \end{columns}
 \end{frame}
 
-\subsection{Internal Combustion Engines}
+\section{Internal Combustion Engines}
 
 \begin{frame}{ICEs (Gensets): Thermodynamic Cycles \& Grid Interface}
   \begin{columns}[T]
@@ -451,7 +451,7 @@
         \scriptsize
         \begin{itemize}\setlength{\itemsep}{2pt}
           \item \textbf{Standard synchronous genset:} Direct-coupled at $1500\text{ rpm}$ (4-pole, $\SI{50}{Hz}$). Speed \textbf{governor} regulates $P/f$; \textbf{AVR} regulates $V/Q$.
-          \item Provides physical \textbf{rotational inertia} and high \textbf{short-circuit current} ($3\text{--}6\times I_{\mathrm{nom}}$) for protection trips!
+          \item Provides physical \textbf{rotational inertia} and high \textbf{short-circuit current} ($\approx 5\text{--}7\times I_{\mathrm{nom}}$ subtransient, $\approx 3\times$ sustained) for protection trips!
           \item \textbf{Variable-speed inverter genset:} PMG + rectifier + VSC allows lower rpm at light load (quieter, better part-load fuel economy).
         \end{itemize}
       \end{block}

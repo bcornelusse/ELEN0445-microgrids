@@ -1,0 +1,16 @@
+date,week,module,topic,materials
+2027-02-04,1,Module 1: Microgrid Foundations & Components,Introduction & course organization,[Slides](slides/1_intro_and_organization/1_intro_and_organization.pdf)
+2027-02-04,1,Module 1: Microgrid Foundations & Components,Microgrid Architectures & Interface Overview,[Slides](slides/2_architectures/2_architectures.pdf)
+2027-02-04,1,Module 1: Microgrid Foundations & Components,Distributed Power Generation Sources,[Slides](slides/3_power_sources/3_power_sources.pdf)
+2027-02-11,2,Module 1: Microgrid Foundations & Components,Energy Storage Systems,[Slides](slides/4_storage/4_storage.pdf)
+2027-02-11,2,Module 1: Microgrid Foundations & Components,B37 lab microgrid visit & PV + storage discovery,
+2027-02-18,3,Module 2: Power Electronics Interfaces & Real-Time Microgrid Control,"DC–DC Converters, Chargers & Rectifiers",[Slides](slides/5_dcdc_rectifiers_and_chargers/5_dcdc_rectifiers_and_chargers.pdf) · [Waveforms Notebook](notebooks/01_power_electronics_waveforms.ipynb) · [CC–CV & Droop Demo](examples/mod2_dcdc_and_droop_demo.py)
+2027-02-25,4,Module 2: Power Electronics Interfaces & Real-Time Microgrid Control,"Inverters (VSC), Synchronization & Grid-Following Control",[Slides](slides/6_inverters_and_gfl_control/6_inverters_and_gfl_control.pdf)
+2027-03-04,5,Module 2: Power Electronics Interfaces & Real-Time Microgrid Control,,
+2027-03-11,6,Module 2: Power Electronics Interfaces & Real-Time Microgrid Control,Industrial site visit (to be confirmed),
+2027-03-18,7,Module 2: Power Electronics Interfaces & Real-Time Microgrid Control,"Grid-Forming Control, Real-Time Coordination & Transitions",[Slides](slides/7_gfm_coordination_and_transitions/7_gfm_coordination_and_transitions.pdf) · [Inverter Control Demo](examples/mod2_inverter_control_demo.py)
+2027-03-25,8,"Module 3: Microgrid Optimization, Forecasting & Sizing (Self-Standing)",Optimization and forecasting module overview / Real-time optimization in microgrids,[Intro Slides](slides/opt_1_intro/opt_1_intro.pdf) · [RT Slides](slides/opt_2_RT/opt_2_RT.pdf) · [Stage 1 Lab](module3/labs/01_realtime_control.ipynb) · [LP Notebook 1](notebooks/LP%20example%201.ipynb) · [LP Notebook 2](notebooks/LP%20example%202.ipynb) · [Module 3 Guide](module3/README.md)
+2027-04-01,9,"Module 3: Microgrid Optimization, Forecasting & Sizing (Self-Standing)",Forecasting energy time series,[Slides](slides/opt_3_forecasting/opt_3_forecasting.pdf) · [Stage 2 Lab](module3/labs/02_forecasting.ipynb)
+2027-04-08,10,"Module 3: Microgrid Optimization, Forecasting & Sizing (Self-Standing)",Operational Planning,[Slides](slides/opt_4_planning/opt_4_planning.pdf) · [Stage 3 Lab](module3/labs/03_planning_and_mpc.ipynb)
+2027-04-15,11,"Module 3: Microgrid Optimization, Forecasting & Sizing (Self-Standing)",Optimal Sizing of Microgrids,[Slides](slides/opt_5_sizing/opt_5_sizing.pdf) · [Stage 4 Lab](module3/labs/04_optimal_sizing.ipynb)
+2027-05-13,12,"Module 3: Microgrid Optimization, Forecasting & Sizing (Self-Standing)",Industrial site design review & feedback with engineers,

@@ -13,10 +13,10 @@
 \begin{frame}{Learning Objectives}
   \begin{block}{Building on introductory power electronics (Buck DC--DC), you will be able to:}
     \begin{enumerate}\small\setlength{\itemsep}{2pt}
-      \item \textbf{Extend} the switching-leg \& PWM principle to Boost, Buck-Boost, bidirectional battery legs, and isolated HF DC--DC stages (Push-Pull / DAB).
-      \item \textbf{Formulate} cascaded inner-current / outer-voltage PI loops for individual converters using time-scale separation.
-      \item \textbf{Design} individual device controllers for PV MPPT (P\&O / IncCond + curtailment), closed-loop CC--CV battery/EV chargers, and low-ripple fuel-cell stages.
-      \item \textbf{Compare} uncontrolled diode rectifiers with active Boost PFC and bidirectional $3\phi$ PWM Active Front-Ends (AFE).
+      \item \textbf{Extend} the switching-leg \& PWM principle to Boost, Buck-Boost, bidirectional battery legs, and isolated HF DC--DC stages (Push-Pull / Dual Active Bridge, DAB).
+      \item \textbf{Formulate \& tune} cascaded inner-current / outer-voltage PI loops (averaged model, crossover, phase margin, digital delay) and size the passive components $L$, $C$.
+      \item \textbf{Design} individual device controllers for PV Maximum Power Point Tracking (MPPT: P\&O / IncCond + curtailment), closed-loop constant-current / constant-voltage (CC--CV) battery/EV chargers, and low-ripple fuel-cell stages.
+      \item \textbf{Compare} uncontrolled diode rectifiers with active Boost Power Factor Correction (PFC) and bidirectional $3\phi$ PWM Active Front-Ends (AFE).
     \end{enumerate}
   \end{block}
 \end{frame}
@@ -55,42 +55,196 @@
   \end{center}
   \vspace{0.3em}
   \begin{block}{Prerequisite Recap (Intro Power Electronics + Buck Lab)}
-    \footnotesize You already know ideal switches, volt-second balance ($\langle v_L\rangle=0$), ampere-second balance ($\langle i_C\rangle=0$), and how a Buck converter regulates DC voltage. Now we add bidirectional legs, closed-loop multi-mode control, isolation, and grid-quality AC rectification.
+    \footnotesize You already know ideal switches, volt-second balance ($\langle v_L\rangle=0$), ampere-second balance ($\langle i_C\rangle=0$), and how a Buck converter regulates DC voltage (recapped on the next two slides). Now we add bidirectional legs, closed-loop multi-mode control, isolation, and grid-quality AC rectification.
   \end{block}
 \end{frame}
 
-\begin{frame}{Switching Leg, Complementary PWM \& Dead-Time}
-  \begin{columns}[c]
-    \begin{column}{0.38\textwidth}
+\begin{frame}{Recap (1/2): How a Buck Converter Works}
+  \vspace{-0.9em}
+  \begin{columns}[T]
+    \begin{column}{0.50\textwidth}
       \centering
-      \resizebox{0.92\textwidth}{!}{\input{images/schematics/dcdc_leg.tex}}
-      \vspace{0.2em}
-      \begin{alertblock}{Shoot-Through Prevention}
-        \tiny Never close $q_1$ and $q_2$ simultaneously (shorts $V_h$)! Controllers insert sub-$\mu\text{s}$ \textbf{dead-time} between complementary gate signals.
-      \end{alertblock}
+      \begin{circuitikz}[scale=0.52, transform shape, american]
+        \draw (0,0) to[V, l=$V_{\mathrm{in}}$, invert] (0,2.4) to[nos, l=$S$] (2.2,2.4) coordinate(sw)
+              to[L, l=$L$, i>^=$i_L$] (4.4,2.4) coordinate(o) -- (6.2,2.4)
+              to[R, l=$R$, v_>=$V_o$] (6.2,0) -- (0,0);
+        \draw (2.2,0) to[D, l=$D$] (sw);
+        \draw (o) to[C, l_=$C$, i>_=$i_C$] (4.4,0);
+      \end{circuitikz}\\[0.1em]
+      \begin{itemize}\scriptsize\setlength{\itemsep}{1pt}
+        \item \textbf{Switch ON} ($0 < t < D\,T_{\mathrm{sw}}$): the source feeds the inductor and the load. The inductor sees $v_L = V_{\mathrm{in}} - V_o > 0$, so $i_L$ rises with slope $(V_{\mathrm{in}} - V_o)/L$.
+        \item \textbf{Switch OFF} ($D\,T_{\mathrm{sw}} < t < T_{\mathrm{sw}}$): the inductor keeps its current flowing through the \emph{freewheeling} diode (it gives $i_L$ a path while $S$ is open). Now $v_L = -V_o$, so $i_L$ falls with slope $-V_o/L$.
+        \item $L$ and $C$ together form a low-pass filter ($f_0 = 1/2\pi\sqrt{LC} \ll f_{\mathrm{sw}}$): it passes the average of the chopped switch-node voltage and blocks the switching ripple, so $V_o = D\,V_{\mathrm{in}}$ (derived on the next slide).
+      \end{itemize}
     \end{column}
-    \begin{column}{0.60\textwidth}
+    \begin{column}{0.47\textwidth}
       \centering
-      \includegraphics[width=\textwidth,height=0.68\textheight,keepaspectratio]{dcdc_pwm_waveforms.pdf}
+      \begin{tikzpicture}[scale=0.74, font=\scriptsize]
+        % v_L waveform
+        \draw[->] (0,0) -- (6.4,0) node[right]{$t$};
+        \draw[->] (0,-0.9) -- (0,1.3) node[above]{$v_L$};
+        \fill[tGreenBlue!25] (0,0) rectangle (1.2,0.9);
+        \fill[tOrange!30] (1.2,0) rectangle (3,-0.6);
+        \fill[tGreenBlue!25] (3,0) rectangle (4.2,0.9);
+        \fill[tOrange!30] (4.2,0) rectangle (6,-0.6);
+        \draw[thick, tGreenBlue!70!black] (0,0.9) -- (1.2,0.9) -- (1.2,-0.6) -- (3,-0.6) -- (3,0.9) -- (4.2,0.9) -- (4.2,-0.6) -- (6,-0.6);
+        \node[left] at (0,0.9) {$V_{\mathrm{in}}-V_o$};
+        \node[left] at (0,-0.6) {$-V_o$};
+        \node at (0.6,0.45) {$A_+$};
+        \node at (2.1,-0.3) {$A_-$};
+        \draw[dashed, gray] (1.2,-0.9) -- (1.2,-3.6);
+        \draw[dashed, gray] (3,-0.9) -- (3,-3.6);
+        % i_L waveform
+        \draw[->] (0,-3.6) -- (6.4,-3.6) node[right]{$t$};
+        \draw[->] (0,-3.6) -- (0,-1.3) node[above]{$i_L$};
+        \draw[thick, tOrange!90!black] (0,-3.0) -- (1.2,-1.9) -- (3,-3.0) -- (4.2,-1.9) -- (6,-3.0);
+        \draw[dotted] (0,-2.45) node[left]{$I_L$} -- (6,-2.45);
+        \draw[<->] (6.2,-3.0) -- node[right]{$\Delta i_L$} (6.2,-1.9);
+        \draw[dotted] (4.2,-1.9) -- (6.2,-1.9);
+        \node[below] at (1.2,-3.6) {$D T_{\mathrm{sw}}$};
+        \node[below] at (3,-3.6) {$T_{\mathrm{sw}}$};
+      \end{tikzpicture}\\[0.2em]
+      {\scriptsize In periodic steady state, the two shaded areas are equal: $A_+ = A_-$.}
     \end{column}
   \end{columns}
 \end{frame}
 
-\begin{frame}{Real Switch Losses \& Semiconductor Selection}
-  \vspace{-0.4em}
-  \begin{columns}[c]
-    \begin{column}{0.54\textwidth}
-      \centering
-      \includegraphics[width=\textwidth,height=0.45\textheight,keepaspectratio]{switch_losses.pdf}\\[0.2em]
-      {\scriptsize $P_{\mathrm{cond}} = \frac{1}{T_{\mathrm{sw}}}\!\int_0^{T_{\mathrm{sw}}} v_{\mathrm{on}}(t)i(t)\,dt$, \quad $P_{\mathrm{sw}} = (E_{\mathrm{on}}+E_{\mathrm{off}})f_{\mathrm{sw}}$.}
+\begin{frame}{Recap (2/2): Volt-Second \& Ampere-Second Balance}
+  \vspace{-0.7em}
+  \setlength{\abovedisplayskip}{3pt}
+  \setlength{\belowdisplayskip}{3pt}
+  \begin{columns}[T]
+    \begin{column}{0.49\textwidth}
+      \begin{block}{Volt-second balance (inductor)}
+        \scriptsize From $v_L = L\,di_L/dt$, integrating over one period gives
+        \[
+          i_L(T_{\mathrm{sw}}) - i_L(0) = \frac{1}{L}\int_0^{T_{\mathrm{sw}}} v_L\,dt .
+        \]
+        In steady state the current comes back to the same value at each period, so $\langle v_L \rangle = 0$: the positive and negative volt-seconds cancel ($A_+ = A_-$). An inductor cannot sustain a DC voltage.
+      \end{block}
+      \vspace{-0.5em}
+      \begin{block}{Ampere-second balance (capacitor)}
+        \scriptsize Likewise, $i_C = C\,dv_C/dt$ and $v_C(T_{\mathrm{sw}}) = v_C(0)$ give $\langle i_C \rangle = 0$: a capacitor cannot carry a DC current.
+      \end{block}
     \end{column}
-    \begin{column}{0.44\textwidth}
-      \centering
-      \includegraphics[width=\textwidth,height=0.52\textheight,keepaspectratio]{semiconductor_map.pdf}
+    \begin{column}{0.48\textwidth}
+      \begin{exampleblock}{Applied to the Buck (CCM)}
+        \scriptsize\setlength{\abovedisplayskip}{2pt}\setlength{\belowdisplayskip}{2pt} Volt-second balance on $L$:
+        \[
+          (V_{\mathrm{in}} - V_o)\,D\,T_{\mathrm{sw}} + (-V_o)(1-D)\,T_{\mathrm{sw}} = 0
+          \;\Rightarrow\; V_o = D\,V_{\mathrm{in}}
+        \]
+        Ampere-second balance on $C$ (all DC current goes to the load):
+        \[
+          \langle i_C \rangle = I_L - I_o = 0 \;\Rightarrow\; I_L = I_o
+        \]
+        Peak-to-peak inductor ripple (rising slope $\times$ ON time):
+        \[
+          \Delta i_L = \frac{(V_{\mathrm{in}} - V_o)\,D\,T_{\mathrm{sw}}}{L} = \frac{V_{\mathrm{in}}\,D(1-D)}{L\,f_{\mathrm{sw}}}
+        \]
+      \end{exampleblock}
+      {\scriptsize The same two rules give the ratio of \emph{every} topology in this lecture (Boost, Buck-Boost, DAB) without solving any differential equation.}
     \end{column}
   \end{columns}
-  \vspace{-0.2em}
-  {\scriptsize \textbf{Microgrid takeaway:} Higher $f_{\mathrm{sw}}$ shrinks $L, C$ filters but raises $P_{\mathrm{sw}}$. \textbf{Si MOSFETs} serve $<200\text{ V}$ BESS/PV DC--DC; \textbf{IGBTs} serve kW--MW buses; \textbf{SiC/GaN} push $>98\%$ efficiency at high $f_{\mathrm{sw}}$.}
+\end{frame}
+
+\begin{frame}{The Switching Leg \& Dead-Time}
+  \vspace{-0.4em}
+  \begin{columns}[c]
+    \begin{column}{0.36\textwidth}
+      \centering
+      \resizebox{0.92\textwidth}{!}{\input{images/schematics/dcdc_leg.tex}}
+    \end{column}
+    \begin{column}{0.62\textwidth}
+      \begin{itemize}\footnotesize\setlength{\itemsep}{3pt}
+        \item A \textbf{switching leg} is two switches $q_1$ (high side) and $q_2$ (low side) in series across $V_h$. Their midpoint voltage $v_{\mathrm{sw}}$ feeds the inductor $L$.
+        \item \textbf{Complementary gating:} $q_2 = \overline{q_1}$. The leg imposes $v_{\mathrm{sw}} = V_h$ ($q_1$ ON) or $v_{\mathrm{sw}} = 0$ ($q_2$ ON) \emph{whatever the sign of $i_L$}. This is what makes the same hardware work in both power directions.
+        \item \textbf{Average voltage:} with $q_1$ ON a fraction $d$ of each period, $\langle v_{\mathrm{sw}} \rangle = d\,V_h$, and volt-second balance on $L$ gives $V_l = D\,V_h$.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \vspace{0.1em}
+  \begin{alertblock}{Dead-time: preventing shoot-through}
+    \scriptsize If $q_1$ and $q_2$ were ON together, they would short-circuit $V_h$ (\emph{shoot-through}). Since real switches take time to turn off, the controller inserts a short gap (typically sub-$\mu$s) where both gates are OFF. During this gap $i_L$ keeps flowing through one of the body diodes (the diode built in anti-parallel with each MOSFET), so $v_{\mathrm{sw}}$ is set by the sign of the current rather than by the PWM. This creates a small voltage error that the current loop must compensate.
+  \end{alertblock}
+\end{frame}
+
+\begin{frame}{Complementary PWM: Buck and Boost from the Same Leg}
+  \vspace{-0.4em}
+  \begin{columns}[c]
+    \begin{column}{0.56\textwidth}
+      \centering
+      \includegraphics[width=\textwidth,height=0.74\textheight,keepaspectratio]{dcdc_pwm_waveforms.pdf}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{itemize}\scriptsize\setlength{\itemsep}{3pt}
+        \item \textbf{PWM generation (top):} the duty cycle $D$ is compared with a triangular carrier at $f_{\mathrm{sw}}$. The gate signal $q(t)$ is ON while $D$ is above the carrier, so it is ON a fraction $D$ of each period.
+        \item \textbf{Buck mode (teal, bottom):} power flows from $V_h$ to $V_l$ ($48 \to 24$ V with $D = 0.5$), $q$ drives $q_1$.
+        \item \textbf{Boost mode (orange, bottom):} power flows from $V_l$ to $V_h$ ($24 \to 48$ V); $q$ now drives $q_2$, which becomes the active switch.
+        \item In both modes $i_L$ is triangular around its average: it rises while $v_L > 0$ and falls while $v_L < 0$, exactly as in the Buck recap. Only the sign of the average current tells which way power flows.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Real Switches (1/3): Ideal vs.\ Real Switching}
+  \vspace{-0.4em}
+  \centering
+  \includegraphics[width=\textwidth,height=0.62\textheight,keepaspectratio]{switch_losses.pdf}\\[0.4em]
+  \raggedright\footnotesize
+  \textbf{Left:} an ideal switch jumps instantly between OFF ($v$ high, $i = 0$) and ON ($v = 0$, $i$ high), so $p = v\,i$ is always zero.
+  \textbf{Right:} a real switch keeps a small voltage $v_{\mathrm{on}}$ while conducting (\emph{conduction losses}), and during each turn-on and turn-off voltage and current overlap for a short time (\emph{switching losses}, red areas).
+\end{frame}
+
+\begin{frame}{Real Switches (2/3): Conduction \& Switching Losses}
+  \vspace{-0.4em}
+  \setlength{\abovedisplayskip}{2pt}
+  \setlength{\belowdisplayskip}{2pt}
+  \begin{columns}[T]
+    \begin{column}{0.49\textwidth}
+      \begin{block}{Conduction losses}
+        \scriptsize An ideal switch has no voltage when ON. A real one has a small on-state drop $v_{\mathrm{on}}$, so it dissipates
+        $P_{\mathrm{cond}} = \frac{1}{T_{\mathrm{sw}}}\!\int_0^{T_{\mathrm{sw}}} v_{\mathrm{on}}(t)\,i(t)\,dt$:
+        \begin{itemize}\setlength{\itemsep}{1pt}
+          \item MOSFET (resistive): $P_{\mathrm{cond}} = R_{\mathrm{on}}\,I_{\mathrm{rms}}^2$;
+          \item IGBT (knee + slope): $P_{\mathrm{cond}} = V_{\mathrm{CE0}}\,I_{\mathrm{avg}} + r\,I_{\mathrm{rms}}^2$.
+        \end{itemize}
+        They depend on the current, not on $f_{\mathrm{sw}}$.\par
+      \end{block}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Switching losses}
+        \scriptsize At each turn-on and turn-off, voltage and current overlap for a short time $t_{\mathrm{on}}$, $t_{\mathrm{off}}$, dissipating energies $E_{\mathrm{on}}$, $E_{\mathrm{off}}$. These repeat every period:
+        \[
+          P_{\mathrm{sw}} = (E_{\mathrm{on}} + E_{\mathrm{off}})\,f_{\mathrm{sw}} \approx \tfrac{1}{2}\,V\,I\,(t_{\mathrm{on}} + t_{\mathrm{off}})\,f_{\mathrm{sw}}
+        \]
+        \textbf{Example:} $V = \SI{400}{V}$, $I = \SI{10}{A}$, $t_{\mathrm{on}} = t_{\mathrm{off}} \approx \SI{100}{ns}$, $f_{\mathrm{sw}} = \SI{20}{kHz}$ $\Rightarrow$ $P_{\mathrm{sw}} \approx \SI{8}{W}$ per switch, growing linearly with $f_{\mathrm{sw}}$.
+      \end{block}
+    \end{column}
+  \end{columns}
+  \vspace{0.3em}
+  \begin{alertblock}{Why not switch faster? The $f_{\mathrm{sw}}$ trade-off}
+    \scriptsize A higher $f_{\mathrm{sw}}$ reduces the ripple for a given $L$ and $C$ (recall $\Delta i_L \propto 1/f_{\mathrm{sw}}$), so the filters become smaller and cheaper. But $P_{\mathrm{sw}}$ grows proportionally, which costs efficiency and requires bigger heat sinks. The best $f_{\mathrm{sw}}$ therefore depends on how fast the semiconductor can switch (next slide).
+  \end{alertblock}
+\end{frame}
+
+\begin{frame}{Real Switches (3/3): Semiconductor Selection}
+  \begin{columns}[c]
+    \begin{column}{0.56\textwidth}
+      \centering
+      \includegraphics[width=\textwidth,height=0.64\textheight,keepaspectratio]{semiconductor_map.pdf}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      {\scriptsize \textbf{The device technology sets where the optimum lies:}\par}
+      \begin{itemize}\scriptsize\setlength{\itemsep}{0pt}
+        \item \textbf{Si MOSFETs} are fast and cheap but limited to low voltages: they serve $<200\text{ V}$ battery energy storage (BESS) and PV DC--DC stages.
+        \item \textbf{IGBTs} handle high voltages and currents (kW--MW buses) but switch slowly, so they typically stay at $5\text{--}20$ kHz.
+        \item \textbf{SiC/GaN} (wide-bandgap) combine high voltage with fast transitions, pushing efficiency above $98\%$ at high $f_{\mathrm{sw}}$.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \vspace{0.2em}
+  {\scriptsize \textbf{\color{tGreenBlue}Next: from inside the converter to its terminals.} So far we looked \emph{inside} the converter: how it switches and how much it loses (efficiency). Switching also shapes what it exchanges with the outside: ripple on the DC side, harmonics and power factor on the AC side. The next slide defines these power-quality metrics, which grid codes regulate.\par}
 \end{frame}
 
 \begin{frame}{Power Quality Metrics: Ripple, THD-F \& True Power Factor}
@@ -123,8 +277,8 @@
         \]
         \textbf{Grid-Code Limits ($\le \SI{1}{kV}$):}
         \begin{itemize}\tiny
-          \item Voltage: \textbf{IEEE 519-2022} / \textbf{EN 50160}: $\mathrm{THD}_V \le 8\%$ (target $\le 5\%$).
-          \item Current: IEC 61000-3-2 / IEEE 519 force active \textbf{PFC / AFE} on chargers!
+          \item Voltage: \textbf{IEEE 519-2022} / \textbf{EN 50160}: $\mathrm{THD}_V \le 8\%$ (IEEE 519 also caps each individual harmonic at $5\%$).
+          \item Current: \textbf{IEC 61000-3-2} ($\le \SI{16}{A}$/phase) sets per-harmonic current limits; in practice, chargers above a few hundred W can only meet them with an active rectifier: \textbf{power factor correction (PFC)} or an \textbf{Active Front-End (AFE)}, i.e.\ a PWM-controlled rectifier (both defined in Section 3).
         \end{itemize}
       \end{alertblock}
     \end{column}
@@ -142,7 +296,7 @@
   \end{center}
   \vspace{-0.3em}
   \begin{columns}[T]
-    \begin{column}{0.56\textwidth}
+    \begin{column}{0.5\textwidth}
       \centering\tiny
       \setlength{\tabcolsep}{3pt}
       \begin{tabular}{@{}l c l@{}}
@@ -156,37 +310,39 @@
         \bottomrule
       \end{tabular}
     \end{column}
-    \begin{column}{0.42\textwidth}
+    \begin{column}{0.47\textwidth}
       \begin{block}{Why Synchronous Bidirectional Legs?}
-        \tiny Replacing the diode in a Buck/Boost with an active switch $q_2$ allows inductor current $i_L$ to reverse smoothly: Buck charges the low-voltage battery from DC bus ($i_L < 0$ or reversed convention), Boost discharges it back!
+        \tiny \emph{Synchronous} means the diode of a Buck/Boost is replaced by an actively gated switch ($q_1$, $q_2$, each with its anti-parallel diode) lets $i_L$ reverse smoothly: with $i_L < 0$ the leg is a Buck that charges the battery from the DC bus, with $i_L > 0$ a Boost that discharges it. Unlike the Buck-Boost topology, it requires $V_h > V_l$: it is a Buck/Boost \emph{pair}, not the Buck-Boost converter.
       \end{block}
     \end{column}
   \end{columns}
 \end{frame}
 
-\begin{frame}{High Conversion Ratios \& Isolated HF DC--DC (Push-Pull / DAB)}
+\begin{frame}{High Gain \& Isolated HF DC--DC (Push-Pull / DAB)}
   \vspace{-0.4em}
   \begin{columns}[c]
     \begin{column}{0.52\textwidth}
       \centering
-      \begin{circuitikz}[scale=0.66, transform shape, american]
+      \begin{circuitikz}[scale=0.54, transform shape, american]
         % Primary bridge (V1)
-        \draw (0,0) to[V, l=$V_1$ (12--48V)] (0,2.8) -- (1.4,2.8);
+        \draw (0,0) to[V, l=$V_1$ (12--48V), invert] (0,2.8) -- (1.4,2.8);
         \draw (0,0) -- (1.4,0);
         \draw[thick, fill=tGreenBlue!10] (1.4,-0.2) rectangle (3.4,3.0) node[midway, align=center, font=\scriptsize]{\textbf{HF}\\\textbf{Full-Bridge}\\($20\text{--}100\text{ kHz}$)};
         % Transformer
         \draw (3.4,2.4) -- (4.3,2.4);
         \draw (3.4,0.4) -- (4.3,0.4);
-        \draw[thick] (4.3,2.4) to[L, l=$1$] (4.3,0.4);
+        \draw[thick] (4.3,2.4) node[above]{$1$};
+        \draw[thick] (4.3,2.4) to[L] (4.3,0.4);
         \draw[very thick] (4.65,2.5) -- (4.65,0.3);
         \draw[very thick] (4.80,2.5) -- (4.80,0.3);
-        \draw[thick] (5.15,2.4) to[L, l_=$n$] (5.15,0.4);
+        \draw[thick] (5.15,2.4) node[above]{$n$};
+        \draw[thick] (5.15,2.4) to[L] (5.15,0.4);
         \draw (5.15,2.4) -- (6.0,2.4);
         \draw (5.15,0.4) -- (6.0,0.4);
         % Secondary bridge (V2)
         \draw[thick, fill=tOrange!12] (6.0,-0.2) rectangle (8.0,3.0) node[midway, align=center, font=\scriptsize]{\textbf{HF Bridge /}\\\textbf{Rectifier}\\($\varphi$ shift)};
-        \draw (8.0,2.8) -- (9.3,2.8) to[C, l=$C_{\mathrm{dc}}$] (9.3,0) -- (8.0,0);
-        \node[right, font=\scriptsize] at (9.4,1.4) {$V_2 \approx 380\text{ V}$};
+        \draw (8.0,2.8) -- (9.3,2.8) to[C, l_=$C_{\mathrm{dc}}$] (9.3,0) -- (8.0,0);
+        \node[right, font=\scriptsize] at (9.6,1.4) {$V_2 \approx 380\text{ V}$};
       \end{circuitikz}
       \vspace{0.2em}
       {\scriptsize \textbf{Dual Active Bridge (DAB):} Power flows by phase-shifting primary vs.\ secondary square waves ($P \propto \frac{V_1 V_2 \varphi(\pi - |\varphi|)}{2\pi^2 n f_{\mathrm{sw}} L_{\sigma}}$).}
@@ -211,89 +367,301 @@
   \end{columns}
 \end{frame}
 
-\begin{frame}{Averaged Dynamic Model \& Cascaded PI Control of a DC--DC Stage}
+\begin{frame}{Averaged Model of a DC--DC Stage}
   \vspace{-0.4em}
+  \setlength{\abovedisplayskip}{3pt}
+  \setlength{\belowdisplayskip}{3pt}
   \begin{columns}[T]
-    \begin{column}{0.48\textwidth}
-      \begin{block}{Averaged State Equations (e.g.\ Synchronous Buck)}
-        \scriptsize Averaging over $T_{\mathrm{sw}}$ replaces switching action $q(t)$ by continuous duty cycle $d(t) \in [0, 1]$:
+    \begin{column}{0.52\textwidth}
+      \begin{block}{Switched $\to$ averaged (sync.\ Buck)}
+        \scriptsize
+        The switch-node voltage jumps between $V_{\mathrm{in}}$ and $0$: $v_{\mathrm{sw}}(t) = q(t)\,V_{\mathrm{in}}$. Averaging over one $T_{\mathrm{sw}}$ replaces the gate signal $q(t)\in\{0,1\}$ by the continuous duty cycle $d(t) \in [0, 1]$:
         \begin{align*}
-          L\,\frac{di_L}{dt} &= d\,V_{\mathrm{in}} - v_o - R_L i_L \\
+          L\,\frac{di_L}{dt} &= d\,V_{\mathrm{in}} - v_o - R_L\, i_L \\
           C\,\frac{dv_o}{dt} &= i_L - i_{\mathrm{load}}
         \end{align*}
+        Here $i_L$ and $v_o$ denote averages over one period: the switching ripple has been filtered out.
       \end{block}
-      \begin{itemize}\scriptsize\setlength{\itemsep}{2pt}
-        \item \textbf{Why cascade loops?} Direct single-loop voltage control fights the $LC$ resonance and cannot cap inductor/switch current!
-        \item \textbf{Bandwidth separation:} Inner current PI tracks $i_L^*$ fast ($f_{\mathrm{bw},i} \approx f_{\mathrm{sw}}/10$, e.g.\ \SI{2}{kHz}); outer loop sets $i_L^*$ slowly ($f_{\mathrm{bw},v} \approx f_{\mathrm{bw},i}/5\text{--}10$).
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{itemize}\scriptsize\setlength{\itemsep}{3pt}
+        \item \textbf{Interpretation:} the converter behaves like a \emph{controllable voltage source} $d\,V_{\mathrm{in}}$ driving an $L$--$C$ circuit. The duty cycle $d$ is the control input.
+        \item \textbf{Validity:} continuous conduction (CCM), small ripple, and signals that change slowly compared with $T_{\mathrm{sw}}$. This is why control bandwidths stay well below $f_{\mathrm{sw}}$.
+        \item \textbf{Two states, two loops:} $i_L$ is set by the first equation (fast, through $L$), $v_o$ by the second (slower, through $C$). This structure suggests the cascaded controller of the next slides: an inner loop on $i_L$, an outer loop on $v_o$.
       \end{itemize}
     \end{column}
-    \begin{column}{0.49\textwidth}
-      \centering
-      \begin{tikzpicture}[
-        scale=0.78, transform shape,
-        blk/.style={draw, rectangle, rounded corners=2pt, minimum height=0.62cm, minimum width=1.15cm, align=center, font=\scriptsize, fill=tGreenBlue!8},
-        sum/.style={draw, circle, inner sep=0.5pt, minimum size=0.40cm, font=\scriptsize},
-        arr/.style={-{Stealth[length=1.8mm]}, thick}
-      ]
-        \node (vref) at (0,2.2) {\scriptsize $v_o^*$};
-        \node[sum, right=0.35cm of vref] (s1) {$\Sigma$};
-        \node[blk, right=0.3cm of s1] (piv) {Outer\\PI};
-        \node[blk, right=0.3cm of piv, fill=myRed!10] (lim) {Clamp\\$\pm I_{\max}$};
-        \node[sum, right=0.35cm of lim] (s2) {$\Sigma$};
-        \node[blk, below=0.75cm of s2] (pii) {Inner\\Current PI};
-        \node[blk, left=0.5cm of pii, fill=tOrange!12] (plant) {PWM +\\$L, C$ Plant};
+  \end{columns}
+\end{frame}
 
-        \draw[arr] (vref) -- (s1);
-        \draw[arr] (s1) -- (piv);
-        \draw[arr] (piv) -- (lim);
-        \draw[arr] (lim) -- node[above,font=\scriptsize]{$i_L^*$} (s2);
-        \draw[arr] (s2) -- (pii);
-        \draw[arr] (pii) -- node[above,font=\scriptsize]{$d(t)$} (plant);
-        \draw[arr] (plant.west) -- ++(-0.6,0) coordinate(vo_node) node[left,font=\scriptsize]{$v_o$};
-        \draw[arr] (vo_node) |- node[pos=0.25,left,font=\tiny]{$-$} (s1.south);
-        \draw[arr] (plant.south) -- ++(0,-0.45) -| node[pos=0.25,below,font=\tiny]{$-i_L$ feedback} ($(s2.east)+(0.3,0)$) -- (s2.east);
-      \end{tikzpicture}
-      \vspace{0.25em}
-      \begin{alertblock}{Built-In Protection}
-        \scriptsize Clamping $i_L^* \in [-I_{\max}, +I_{\max}]$ guarantees semiconductor \& battery overcurrent protection by design!
+\begin{frame}{Cascaded PI Control of a DC--DC Stage (1/2): Block Diagram}
+  \vspace{-0.6em}
+  \centering
+  \resizebox{0.9\textwidth}{!}{%
+  \begin{tikzpicture}[
+    font=\small,
+    blk/.style={draw, rectangle, rounded corners=2pt, minimum height=0.95cm, minimum width=1.6cm, align=center, fill=tGreenBlue!8},
+    sum/.style={draw, circle, inner sep=0pt, minimum size=0.5cm},
+    arr/.style={-{Stealth[length=2.2mm]}, thick}
+  ]
+    \node (vref) at (0,0) {$v_o^*$};
+    \node[sum, right=0.6cm of vref] (s1) {$\Sigma$};
+    \node[blk, right=0.7cm of s1] (piv) {Outer\\voltage PI};
+    \node[blk, right=0.8cm of piv, fill=myRed!10] (lim) {Clamp\\$\pm I_{\max}$};
+    \node[sum, right=0.9cm of lim] (s2) {$\Sigma$};
+    \node[blk, right=0.7cm of s2] (pii) {Inner\\current PI};
+    \node[blk, right=0.8cm of pii, fill=myRed!10] (dsat) {Saturation\\$d \in [0,1]$};
+    \node[blk, right=0.8cm of dsat, fill=tOrange!12, minimum width=2.2cm] (plant) {PWM + leg\\$L$, $C$ plant};
+    \node[above=0.55cm of plant] (iload) {$i_{\mathrm{load}}$ (disturbance)};
+    \coordinate (vout) at ($(plant.east)+(1.0,0)$);
+
+    \draw[arr] (vref) -- node[below, pos=0.8]{$+$} (s1);
+    \draw[arr] (s1) -- node[above]{$e_v$} (piv);
+    \draw[arr] (piv) -- node[above]{$i_{L,\mathrm{pi}}^*$} (lim);
+    \draw[arr] (lim) -- node[above]{$i_L^*$} node[below, pos=0.85]{$+$} (s2);
+    \draw[arr] (s2) -- node[above]{$e_i$} (pii);
+    \draw[arr] (pii) -- (dsat);
+    \draw[arr] (dsat) -- node[above]{$d$} (plant);
+    \draw[arr] (iload) -- (plant);
+    \draw[arr] (plant.east) -- node[above, pos=0.7]{$v_o$} (vout);
+    % current feedback (inner)
+    \draw[arr, tOrange!90!black] (plant.south) -- ++(0,-0.75) -| node[pos=0.25, below]{measured $i_L$} node[pos=0.92, right]{$-$} (s2.south);
+    % voltage feedback (outer)
+    \draw[arr, tGreenBlue!80!black] ($(plant.east)+(0.5,0)$) -- ++(0,-1.55) -| node[pos=0.25, below]{measured $v_o$} node[pos=0.95, right]{$-$} (s1.south);
+    % loop labels
+    \draw[dashed, gray] ($(s2.north west)+(-0.25,0.45)$) rectangle ($(plant.south east)+(0.15,-0.55)$);
+    \node[gray, anchor=south west, font=\footnotesize] at ($(s2.north west)+(-0.25,0.47)$) {inner current loop (fast)};
+  \end{tikzpicture}}
+  \vspace{0.3em}
+  \begin{enumerate}\scriptsize\setlength{\itemsep}{2pt}
+    \item The \textbf{outer voltage PI} compares the reference $v_o^*$ with the measured output voltage and asks for a current $i_{L,\mathrm{pi}}^*$.
+    \item This request is \textbf{clamped} to $\pm I_{\max}$: whatever the voltage error, the inductor current reference $i_L^*$ never exceeds what the switches and the battery can take.
+    \item The \textbf{inner current PI} compares $i_L^*$ with the measured inductor current and computes the duty cycle $d$, saturated to $[0, 1]$.
+    \item The \textbf{PWM} turns $d$ into gate signals for the leg; the $L$--$C$ plant produces $i_L$ and $v_o$, while the load current $i_{\mathrm{load}}$ acts as a disturbance that the outer loop rejects.
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Cascaded PI Control of a DC--DC Stage (2/2): Why Cascade?}
+  \vspace{-0.4em}
+  \begin{columns}[T]
+    \begin{column}{0.50\textwidth}
+      \begin{block}{Why two loops instead of one?}
+        \scriptsize
+        \begin{itemize}\setlength{\itemsep}{2pt}
+          \item The current loop makes the plant seen by the voltage loop \textbf{first-order}: once $i_L \approx i_L^*$, the outer loop only has to drive the capacitor, $C\,dv_o/dt = i_L^* - i_{\mathrm{load}}$. Each PI then controls a simple, well-known plant.
+          \item Clamping $i_L^*$ limits the current \textbf{by construction}, without a separate protection loop.
+        \end{itemize}
+      \end{block}
+      \begin{alertblock}{Built-in protection}
+        \scriptsize Clamping $i_L^* \in [-I_{\max}, +I_{\max}]$ guarantees semiconductor \& battery overcurrent protection by design! When the clamp (or the $d$ saturation) is active, the integrator of the PI above it must be frozen (\textbf{anti-windup}).
+      \end{alertblock}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{block}{Bandwidth separation}
+        \scriptsize
+        The inner loop must settle before the outer loop reacts, so the two bandwidths are separated by a factor of about 5 to 10:
+        \begin{itemize}\setlength{\itemsep}{2pt}
+          \item \textbf{Inner current PI} (fast): $f_{\mathrm{bw},i} \approx f_{\mathrm{sw}}/20\text{--}f_{\mathrm{sw}}/10$, e.g.\ \SI{1}{kHz} at $f_{\mathrm{sw}}=\SI{20}{kHz}$. It is limited by switching and by the digital delay (next slides).
+          \item \textbf{Outer voltage PI} (slow): $f_{\mathrm{bw},v} \approx f_{\mathrm{bw},i}/5\text{--}10$.
+        \end{itemize}
+        Seen from the outer loop, the closed current loop is then almost an ideal gain of $1$: $i_L \approx i_L^*$.
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Boost Current Loop (1/3): Averaged Model \& Plant}
+  \vspace{-0.4em}
+  \setlength{\abovedisplayskip}{3pt}
+  \setlength{\belowdisplayskip}{3pt}
+  \begin{columns}[T]
+    \begin{column}{0.50\textwidth}
+      \begin{block}{Averaged model $\to$ plant}
+        \scriptsize
+        In a Boost, the switch-node voltage is $(1-d)\,v_o$ on average, so
+        \[
+          L\frac{di_L}{dt} = v_{\mathrm{in}} - (1-d)\,v_o .
+        \]
+        With $v_o$ held by the next stage (DC bus, inverter DC link), only $d$ changes quickly. A small change $\hat d$ around the operating point then changes the inductor voltage by $V_o\,\hat d$:
+        \[
+          G_{id}(s) = \frac{\hat{\imath}_L(s)}{\hat d(s)} = \frac{V_o}{sL}
+        \]
+        The current plant is a pure \textbf{integrator} with gain $V_o/L$.
+      \end{block}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{block}{Feedforward}
+        \scriptsize In steady state $L\,di_L/dt = 0$, which gives the duty cycle needed for the measured voltages:
+        \[
+          d_{\mathrm{ff}} = 1 - v_{\mathrm{in}}/v_o .
+        \]
+        It is added to the PI output, so the PI only has to correct small errors instead of building up $d$ from zero. This speeds up start-up and rejects variations of $v_{\mathrm{in}}$ and $v_o$ immediately.
+      \end{block}
+      \begin{exampleblock}{Same structure for the Buck}
+        \scriptsize With $L\,di_L/dt = d\,V_{\mathrm{in}} - v_o$, the Buck plant is $V_{\mathrm{in}}/(sL)$ and $d_{\mathrm{ff}} = v_o/v_{\mathrm{in}}$.
+      \end{exampleblock}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Boost Current Loop (2/3): PI Tuning by Crossover Frequency}
+  \vspace{-0.4em}
+  \setlength{\abovedisplayskip}{3pt}
+  \setlength{\belowdisplayskip}{3pt}
+  \begin{columns}[T]
+    \begin{column}{0.50\textwidth}
+      \begin{block}{PI tuning by crossover $\omega_c$}
+        \scriptsize
+        PI controller $C(s) = K_p + K_i/s$. We choose the crossover $\omega_c$ (where the open-loop gain is $1$), and place the PI zero a decade below it:
+        \[
+          K_p = \frac{\omega_c L}{V_o}, \qquad K_i = K_p\,\frac{\omega_c}{10}
+        \]
+        \textbf{Why:} near $\omega_c$ the PI acts as $K_p$, so $|C\,G_{id}| \approx K_p V_o/(\omega_c L) = 1$. The integral term, a decade lower, removes the steady-state error without disturbing the crossover.
+      \end{block}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{block}{Phase margin}
+        \scriptsize
+        \[
+          \mathrm{PM} \approx 90^\circ - 5.7^\circ - \underbrace{\omega_c \cdot 1.5\,T_{\mathrm{sw}}}_{\text{digital delay}}
+        \]
+        \begin{itemize}\setlength{\itemsep}{2pt}
+          \item $90^\circ$: phase lag of the integrator plant $V_o/(sL)$, subtracted from $180^\circ$.
+          \item $5.7^\circ = \arctan(1/10)$: lag left by the PI zero placed at $\omega_c/10$.
+          \item $\omega_c \cdot 1.5\,T_{\mathrm{sw}}$ (in rad): sampling, computation and PWM hold add a delay of about $1.5\,T_{\mathrm{sw}}$. This term grows with $\omega_c$ and is what limits the current-loop bandwidth.
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Boost Current Loop (3/3): Worked Example}
+  \vspace{-0.4em}
+  \begin{columns}[T]
+    \begin{column}{0.47\textwidth}
+      \begin{exampleblock}{\SI{48}{V} battery $\to$ \SI{400}{V} bus, \SI{2}{kW}}
+        \scriptsize
+        $f_{\mathrm{sw}} = \SI{20}{kHz}$, $L = \SI{200}{\micro H}$\\[0.2em]
+        Duty cycle: $D = 1 - 48/400 = 0.88$\\[0.2em]
+        Average inductor current (battery current): $I_L = P/V_{\mathrm{in}} = 2000/48 = \SI{41.7}{A}$\\[0.2em]
+        Ripple: $\Delta i_L = \dfrac{V_{\mathrm{in}} D}{L f_{\mathrm{sw}}} = \dfrac{48 \cdot 0.88}{200\times10^{-6}\cdot 20\times10^{3}} = \SI{10.6}{A}$ (25\% of $I_L$)
+      \end{exampleblock}
+      {\scriptsize \textbf{Reading $K_p$:} a \SI{1}{A} error moves $d$ by $0.3\%$. Saturate $d$ and freeze the integrator when saturated (\textbf{anti-windup}).\par}
+    \end{column}
+    \begin{column}{0.50\textwidth}
+      \begin{block}{Choice of $f_c$}
+        \scriptsize
+        \begin{itemize}\setlength{\itemsep}{3pt}
+          \item $f_c = \SI{1}{kHz}$ ($f_{\mathrm{sw}}/20$), $\omega_c = 2\pi\cdot 1000 \approx \SI{6283}{rad/s}$:\\
+                $K_p = \dfrac{6283 \cdot 200\times10^{-6}}{400} = \SI{3.1e-3}{A^{-1}}$, $K_i = K_p\,\dfrac{\omega_c}{10} \approx \SI{2}{A^{-1}s^{-1}}$\\
+                Delay: $\omega_c\cdot 1.5\,T_{\mathrm{sw}} = 6283 \cdot 75\,\mu\mathrm{s} \approx 0.47$ rad $\approx 27^\circ$\\
+                $\Rightarrow$ $\mathrm{PM} \approx 90^\circ - 5.7^\circ - 27^\circ \approx 57^\circ$: well damped.
+          \item $f_c = \SI{2}{kHz}$ ($f_{\mathrm{sw}}/10$): the delay term doubles to $\approx 54^\circ$\\
+                $\Rightarrow$ $\mathrm{PM} \approx 30^\circ$, oscillatory.
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Why the Boost Voltage Loop Must Be Slow: the RHP Zero}
+  \vspace{-0.4em}
+  \setlength{\abovedisplayskip}{3pt}
+  \setlength{\belowdisplayskip}{3pt}
+  \begin{columns}[T]
+    \begin{column}{0.52\textwidth}
+      \scriptsize
+      \begin{itemize}\setlength{\itemsep}{3pt}
+        \item In a Boost, the output only receives current while the switch is OFF: on average $i_{\mathrm{out}} = (1-d)\,i_L$.
+        \item Raising $d$ keeps the switch ON longer: \emph{less} current reaches the output, so $v_o$ first dips, then rises. The immediate effect is a drop of $(1-d)$; the increase of $i_L$ through $L$ only comes later.
+        \item This "wrong-way" initial response is a right-half-plane zero in the $d \to v_o$ transfer function:
+          \[
+            \omega_{\mathrm{RHPZ}} = \frac{(1-D)^2 R}{L}, \quad R = \frac{V_o^2}{P}
+          \]
+        \item It gets worse at high step-up ratio (small $1-D$) and heavy load (small $R$). The Buck has no such zero: its output current is the inductor current itself.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{exampleblock}{Same example}
+        \scriptsize
+        $R = 400^2/2000 = \SI{80}{\ohm}$ and $(1-D)^2 = 0.12^2 = 0.0144$:
+        \[
+          \omega_{\mathrm{RHPZ}} = \frac{0.0144\cdot 80}{200\times10^{-6}} \approx \SI{5760}{rad/s}
+        \]
+        $\Rightarrow$ $f_{\mathrm{RHPZ}} \approx \SI{0.9}{kHz}$.
+      \end{exampleblock}
+      \begin{alertblock}{Consequence}
+        \scriptsize A RHP zero adds phase lag, like a delay, and cannot be cancelled by the controller. Voltage or MPPT loop: $f_{\mathrm{bw},v} \lesssim f_{\mathrm{RHPZ}}/5 \approx \SI{180}{Hz}$. This is another reason to close a fast current loop and keep the voltage loop slow.
       \end{alertblock}
     \end{column}
   \end{columns}
 \end{frame}
 
-\begin{frame}{PV MPPT Control (1/2): Impedance Matching via DC--DC}
-  \begin{columns}[c]
-    \begin{column}{0.54\textwidth}
-      \centering
-      \includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{pv_mppt_impedance.pdf}
+\begin{frame}{Sizing the Passive Components}
+  \vspace{-0.4em}
+  \setlength{\abovedisplayskip}{2pt}
+  \setlength{\belowdisplayskip}{2pt}
+  \begin{columns}[T]
+    \begin{column}{0.50\textwidth}
+      \begin{block}{Switching ripple (same example)}
+        \scriptsize
+        \textbf{Inductor.} During the ON time $D\,T_{\mathrm{sw}}$ the Boost inductor sees $V_{\mathrm{in}}$, so its current rises by $\Delta i_L = V_{\mathrm{in}} D T_{\mathrm{sw}}/L$. For a chosen ripple $\Delta i_L$:
+        \[
+          L = \frac{V_{\mathrm{in}} D}{\Delta i_L f_{\mathrm{sw}}} = \SI{200}{\micro H}
+        \]
+        \textbf{Output capacitor.} During the ON time the diode is off and $C$ alone supplies the load current $I_o$, so it loses $\Delta V_o = I_o D T_{\mathrm{sw}}/C$. For $\Delta V_o = \SI{4}{V}$ (1\% of \SI{400}{V}), $I_o = 2000/400 = \SI{5}{A}$:
+        \[
+          C = \frac{I_o D}{\Delta V_o f_{\mathrm{sw}}} \approx \SI{55}{\micro F}
+        \]
+      \end{block}
     \end{column}
-    \begin{column}{0.44\textwidth}
-      \begin{itemize}\scriptsize\setlength{\itemsep}{3pt}
-        \item To extract peak power, the PV array's operating resistance must match $R_{\mathrm{mpp}} = V_{\mathrm{mpp}} / I_{\mathrm{mpp}}$.
-        \item Changing duty cycle $D$ transforms the effective resistance $R_{\mathrm{in}}(D)$ seen by the PV terminals (assuming lossless CCM against load/bus $R_0$):
-          \begin{itemize}\tiny\setlength{\itemsep}{2pt}
+    \begin{column}{0.47\textwidth}
+      \begin{block}{Single-phase DC link (\SI{100}{Hz})}
+        \scriptsize
+        A $1\phi$ inverter draws power pulsating at $2f_1$: $p(t) = P\,[1 - \cos(2\omega t)]$. The DC-link capacitor must store and release the oscillating part. The energy it exchanges in each half-swing is $P/\omega$, which equals $C_{\mathrm{dc}} V_{\mathrm{dc}} \Delta V_{\mathrm{pp}}$. For a peak-to-peak ripple $\Delta V_{\mathrm{pp}}$:
+        \[
+          C_{\mathrm{dc}} = \frac{P}{\omega V_{\mathrm{dc}} \Delta V_{\mathrm{pp}}} = \frac{2000}{314\cdot 400\cdot 20} \approx \SI{0.8}{mF}
+        \]
+      \end{block}
+      \vspace{-0.2em}
+      {\scriptsize \textbf{Takeaway:} in single-phase systems the \SI{100}{Hz} buffer, not switching ripple, sets $C_{\mathrm{dc}}$: here \SI{0.8}{mF} versus \SI{55}{\micro F}.\par}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{PV MPPT Control (1/3): Impedance Matching via DC--DC}
+  \vspace{-0.8em}
+  \begin{columns}[c]
+    \begin{column}{0.42\textwidth}
+      \centering
+      \includegraphics[width=\textwidth,height=0.74\textheight,keepaspectratio]{pv_mppt_impedance.pdf}
+    \end{column}
+    \begin{column}{0.56\textwidth}
+      \begin{itemize}\scriptsize\setlength{\itemsep}{1pt}
+        \item A PV array delivers maximum power at one point of its $I$--$V$ curve. To extract it, the array's operating resistance must match $R_{\mathrm{mpp}} = V_{\mathrm{mpp}} / I_{\mathrm{mpp}}$ (it moves with irradiance and temperature).
+        \item A DC--DC stage transforms the resistance seen by the PV terminals: changing duty cycle $D$ moves the effective resistance $R_{\mathrm{in}}(D)$ seen by the PV terminals (assuming lossless CCM against load/bus $R_0$). For a Boost, $V_{\mathrm{in}} = (1-D)V_o$ and $I_{\mathrm{in}} = I_o/(1-D)$, hence:
+          \begin{itemize}\scriptsize\setlength{\itemsep}{0pt}
             \item \textbf{Buck:} $R_{\mathrm{in}} = \frac{R_0}{D^2} \ge R_0$ (blind if $R_{\mathrm{mpp}} < R_0$).
             \item \textbf{Boost:} $R_{\mathrm{in}} = R_0(1-D)^2 \le R_0$ (blind if $R_{\mathrm{mpp}} > R_0$).
             \item \textbf{Buck-Boost:} $R_{\mathrm{in}} = R_0\left(\frac{1-D}{D}\right)^2$ (tracks across all $R_0$).
           \end{itemize}
-        \item In practice, a Boost input stage regulates $V_{\mathrm{PV}} \to V_{\mathrm{ref}}$ against a stiff inverter DC link $V_{\mathrm{dc}}$.
+        \item In practice, a Boost input stage regulates $V_{\mathrm{PV}} \to V_{\mathrm{ref}}$ against a stiff inverter DC link $V_{\mathrm{dc}}$: the controller imposes the PV voltage directly.
       \end{itemize}
     \end{column}
   \end{columns}
 \end{frame}
 
-\begin{frame}{PV MPPT Control (2/2): P\&O, Incremental Conductance \& Curtailment}
+\begin{frame}{PV MPPT Control (2/3): P\&O, IncCond \& Curtailment}
+  \vspace{-0.4em}
   \begin{columns}[c]
-    \begin{column}{0.54\textwidth}
+    \begin{column}{0.42\textwidth}
       \centering
-      \includegraphics[width=\textwidth,height=0.70\textheight,keepaspectratio]{pv_mppt_algos.pdf}
+      \includegraphics[width=\textwidth,height=0.74\textheight,keepaspectratio]{pv_mppt_algos.pdf}
     \end{column}
-    \begin{column}{0.44\textwidth}
-      \begin{itemize}\scriptsize\setlength{\itemsep}{2.5pt}
-        \item \textbf{Perturb \& Observe (P\&O):} Step $V_{\mathrm{PV}}^* \pm \Delta V$; keep sign if $\Delta P > 0$, else reverse. Oscillates around MPP.
-        \item \textbf{Incremental Conductance:} Solves $\frac{dP}{dV} = I + V\frac{dI}{dV} = 0 \iff \frac{dI}{dV} = -\frac{I}{V}$; stops stepping at MPP.
-        \item \textbf{Control Architecture:} MPPT acts as the outermost slow loop ($\sim 10\text{--}\SI{100}{Hz}$), outputting $V_{\mathrm{PV}}^*$ to a cascaded PV-voltage / inductor-current PI controller!
-        \item \textbf{Active Curtailment Mode:} Under $P/f$ shift (Lecture 7) or EMS command ($P_{\mathrm{lim}} < P_{\mathrm{mpp}}$), override MPPT and increase $V_{\mathrm{PV}}^*$ toward $V_{\mathrm{oc}}$.
+    \begin{column}{0.56\textwidth}
+      \begin{itemize}\scriptsize\setlength{\itemsep}{1pt}
+        \item \textbf{Perturb \& Observe (P\&O):} Step $V_{\mathrm{PV}}^* \pm \Delta V$ and measure the new power. If $\Delta P > 0$ the step went towards the MPP, so keep its sign; otherwise reverse it. Simple, but it never stops: it oscillates around the MPP with an amplitude set by $\Delta V$.
+        \item \textbf{Incremental Conductance:} at the MPP, $\frac{dP}{dV} = I + V\frac{dI}{dV} = 0 \iff \frac{dI}{dV} = -\frac{I}{V}$. Comparing the measured incremental conductance $dI/dV$ with $-I/V$ tells on which side of the MPP we are, and stepping stops at MPP.
+        \item \textbf{Active Curtailment Mode:} under $P/f$ shift (Lecture 7) or energy management system (EMS) command ($P_{\mathrm{lim}} < P_{\mathrm{mpp}}$), override MPPT and increase $V_{\mathrm{PV}}^*$ toward $V_{\mathrm{oc}}$: the operating point slides down the right side of the $P$--$V$ curve until $P = P_{\mathrm{lim}}$.
       \end{itemize}
       \vspace{0.15em}
       \videolink{https://youtu.be/0ItjKs7aJFM}{MPPT Tracking}
@@ -301,134 +669,239 @@
   \end{columns}
 \end{frame}
 
-\begin{frame}{Bidirectional Battery Charger Control: Closed-Loop CC--CV}
+\begin{frame}{PV MPPT Control (3/3): Control Architecture}
+  \vspace{-0.6em}
+  \centering
+  \resizebox{0.9\textwidth}{!}{%
+  \begin{tikzpicture}[
+    font=\small,
+    blk/.style={draw, rectangle, rounded corners=2pt, minimum height=0.95cm, minimum width=1.6cm, align=center, fill=tGreenBlue!8},
+    sum/.style={draw, circle, inner sep=0pt, minimum size=0.5cm},
+    arr/.style={-{Stealth[length=2.2mm]}, thick}
+  ]
+    \node[blk, fill=tOrange!15, minimum width=2.0cm] (mppt) at (0,0) {MPPT\\(P\&O / IncCond)};
+    \node[blk, fill=myRed!10, right=0.9cm of mppt] (curt) {Curtailment\\override};
+    \node[above=0.5cm of curt] (plim) {$P_{\mathrm{lim}}$ (EMS, $P/f$)};
+    \node[sum, right=0.9cm of curt] (s1) {$\Sigma$};
+    \node[blk, right=0.7cm of s1] (piv) {PV voltage\\PI};
+    \node[blk, fill=myRed!10, right=0.7cm of piv] (lim) {Clamp\\$\pm I_{\max}$};
+    \node[sum, right=0.8cm of lim] (s2) {$\Sigma$};
+    \node[blk, right=0.7cm of s2] (pii) {Current PI\\$+\,d_{\mathrm{ff}}$};
+    \node[blk, fill=gray!12, right=0.8cm of pii, minimum width=2.0cm] (boost) {Boost stage\\+ PV array};
+
+    \draw[arr] (plim) -- (curt);
+    \draw[arr] (mppt) -- node[above]{$V_{\mathrm{mppt}}^*$} (curt);
+    \draw[arr] (curt) -- node[above]{$V_{\mathrm{PV}}^*$} (s1);
+    \draw[arr] (s1) -- (piv);
+    \draw[arr] (piv) -- (lim);
+    \draw[arr] (lim) -- node[above]{$i_L^*$} (s2);
+    \draw[arr] (s2) -- (pii);
+    \draw[arr] (pii) -- node[above]{$d$} (boost);
+    \draw[arr] (boost.east) -- ++(0.9,0) node[right]{to DC link};
+    % feedbacks
+    \draw[arr, tOrange!90!black] (boost.south) -- ++(0,-0.7) -| node[pos=0.25, below]{$i_L$} (s2.south);
+    \draw[arr, tGreenBlue!80!black] ($(boost.south)+(0.6,0)$) -- ++(0,-1.4) -| node[pos=0.2, below]{$v_{\mathrm{PV}}$} (s1.south);
+    \draw[arr, gray!80!black] ($(boost.south)+(-0.6,0)$) -- ++(0,-2.1) -| node[pos=0.15, below]{$v_{\mathrm{PV}},\ i_{\mathrm{PV}} \;\to\; P = v_{\mathrm{PV}}\,i_{\mathrm{PV}}$} (mppt.south);
+  \end{tikzpicture}}
+  \vspace{0em}
+  \begin{enumerate}\scriptsize\setlength{\itemsep}{0pt}
+    \item \textbf{MPPT} is the outermost, slowest loop ($\sim 10\text{--}\SI{100}{Hz}$): from the measured $v_{\mathrm{PV}}$ and $i_{\mathrm{PV}}$ it computes the power and updates the voltage reference $V_{\mathrm{mppt}}^*$.
+    \item The \textbf{curtailment override} passes $V_{\mathrm{mppt}}^*$ unchanged, or raises it toward $V_{\mathrm{oc}}$ when the EMS or the $P/f$ droop asks for $P \le P_{\mathrm{lim}}$.
+    \item The \textbf{PV voltage PI} holds $v_{\mathrm{PV}}$ at $V_{\mathrm{PV}}^*$ by asking for an inductor current. Note the sign: drawing more current from the array \emph{lowers} $v_{\mathrm{PV}}$, so the error is $v_{\mathrm{PV}} - V_{\mathrm{PV}}^*$.
+    \item The \textbf{clamped current loop} (previous slides) sets the duty cycle $d$ of the Boost stage. Its bandwidth must stay above the voltage loop, itself limited by the RHP zero.
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Battery Charger Control (1/2): CC--CV Block Diagram}
+  \vspace{-0.8em}
+  \centering
+  \resizebox{0.88\textwidth}{!}{%
+  \begin{tikzpicture}[
+    font=\small,
+    blk/.style={draw, rectangle, rounded corners=2pt, minimum height=0.95cm, minimum width=1.6cm, align=center, fill=tGreenBlue!8},
+    sum/.style={draw, circle, inner sep=0pt, minimum size=0.5cm},
+    arr/.style={-{Stealth[length=2.2mm]}, thick}
+  ]
+    \node (vmax) at (0,0) {$V_{\mathrm{cv},\max}$};
+    \node[sum, right=0.6cm of vmax] (sv) {$\Sigma$};
+    \node[blk, right=0.7cm of sv] (piv) {Voltage PI\\(CV loop)};
+    \node[blk, right=1.1cm of piv, fill=tOrange!15] (minblk) {$\min(\cdot)$\\selector};
+    \node[above=0.6cm of minblk, color=tGreenBlue!80!black] (icc) {$I_{\mathrm{cc},\max}$ (BMS)};
+    \node[blk, right=1.1cm of minblk, fill=myRed!10] (dis) {Discharge\\limit};
+    \node[above=0.6cm of dis] (iems) {$i_{\mathrm{ems}}^* < 0$ (EMS / droop)};
+    \node[sum, right=0.9cm of dis] (si) {$\Sigma$};
+    \node[blk, right=0.7cm of si] (pii) {Current PI\\$+\,d_{\mathrm{ff}}$};
+    \node[blk, right=0.8cm of pii, fill=gray!12, minimum width=2.2cm] (dcdc) {Bidirectional\\DC--DC + BESS};
+
+    \draw[arr] (vmax) -- node[below, pos=0.8]{$+$} (sv);
+    \draw[arr] (sv) -- (piv);
+    \draw[arr] (piv) -- node[above]{$i_{\mathrm{cv}}^*$} (minblk);
+    \draw[arr, tGreenBlue!80!black] (icc) -- (minblk);
+    \draw[arr] (minblk) -- node[above]{$i_{\mathrm{ch}}^*$} (dis);
+    \draw[arr] (iems) -- (dis);
+    \draw[arr] (dis) -- node[above]{$i_{\mathrm{ref}}^*$} (si);
+    \draw[arr] (si) -- (pii);
+    \draw[arr] (pii) -- node[above]{$d$} (dcdc);
+    \draw[arr, tOrange!90!black] (dcdc.south) -- ++(0,-0.7) -| node[pos=0.25, below]{measured $i_{\mathrm{bat}}$} node[pos=0.92, right]{$-$} (si.south);
+    \draw[arr, tGreenBlue!80!black] ($(dcdc.south)+(0.7,0)$) -- ++(0,-1.4) -| node[pos=0.2, below]{measured $v_{\mathrm{bat}}$} node[pos=0.95, right]{$-$} (sv.south);
+  \end{tikzpicture}}
+  \vspace{0em}
+  \begin{enumerate}\scriptsize\setlength{\itemsep}{0pt}
+    \item The \textbf{voltage PI} compares the battery voltage with its end-of-charge value $V_{\mathrm{cv},\max}$ and proposes a charging current $i_{\mathrm{cv}}^*$. Far from full charge the error is large, so $i_{\mathrm{cv}}^*$ is large.
+    \item The \textbf{$\min(\cdot)$ selector} keeps the smaller of $i_{\mathrm{cv}}^*$ and the current allowed by the battery management system (BMS), $I_{\mathrm{cc},\max}$: this single block switches automatically between CC and CV.
+    \item When the EMS or the DC-bus droop asks for discharge, the reference becomes $i_{\mathrm{ems}}^* < 0$, accepted only while $v_{\mathrm{bat}} > V_{\min}$.
+    \item The \textbf{current PI} (with feedforward) sets the duty cycle of the bidirectional leg, exactly as in the cascaded DC--DC control.
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Battery Charger Control (2/2): CC and CV Phases}
   \vspace{-0.4em}
   \begin{columns}[c]
-    \begin{column}{0.50\textwidth}
+    \begin{column}{0.42\textwidth}
       \centering
-      \begin{tikzpicture}[
-        scale=0.72, transform shape,
-        blk/.style={draw, rectangle, rounded corners=2pt, minimum height=0.58cm, align=center, font=\scriptsize, fill=tGreenBlue!8},
-        sum/.style={draw, circle, inner sep=0.5pt, minimum size=0.38cm, font=\scriptsize},
-        arr/.style={-{Stealth[length=1.8mm]}, thick}
-      ]
-        \node (vmax) at (0,2.2) {\scriptsize $V_{\mathrm{cv},\max}$};
-        \node[sum, right=0.3cm of vmax] (sv) {$\Sigma$};
-        \node[blk, right=0.3cm of sv] (piv) {Voltage\\PI};
-        \node[blk, right=0.35cm of piv, fill=tOrange!15] (minblk) {$\min(\cdot)$\\Selector};
-        \node[above=0.45cm of minblk, font=\scriptsize, color=tGreenBlue] (icc) {$I_{\mathrm{cc},\max}$ (BMS)};
-        \node[sum, right=0.35cm of minblk] (si) {$\Sigma$};
-        \node[blk, below=0.65cm of si] (pii) {Current\\PI};
-        \node[blk, left=0.55cm of pii, fill=gray!12] (dcdc) {Bidirectional\\DC--DC + BESS};
-
-        \draw[arr] (vmax) -- (sv);
-        \draw[arr] (sv) -- (piv);
-        \draw[arr] (piv) -- node[above,font=\tiny]{$i_{\mathrm{cv}}^*$} (minblk);
-        \draw[arr, tGreenBlue] (icc) -- (minblk);
-        \draw[arr] (minblk) -- node[above,font=\tiny]{$i_{\mathrm{ref}}^*$} (si);
-        \draw[arr] (si) -- (pii);
-        \draw[arr] (pii) -- node[above,font=\tiny]{$d$} (dcdc);
-        \draw[arr] (dcdc.west) -- ++(-0.7,0) coordinate(vb) node[left,font=\tiny]{$v_{\mathrm{bat}}$};
-        \draw[arr] (vb) |- node[pos=0.25,left,font=\tiny]{$-$} (sv.south);
-        \draw[arr] (dcdc.south) -- ++(0,-0.4) -| node[pos=0.25,below,font=\tiny]{$-i_{\mathrm{bat}}$} ($(si.east)+(0.3,0)$) -- (si.east);
-      \end{tikzpicture}
-      \vspace{0.25em}
-      \begin{itemize}\scriptsize\setlength{\itemsep}{2pt}
-        \item \textbf{CC Phase ($v_{\mathrm{bat}} < V_{\mathrm{cv}}$):} $i_{\mathrm{cv}}^* > I_{\mathrm{cc},\max} \implies \min(\cdot)$ selects $I_{\mathrm{cc},\max}$ (clamp CV integrator for zero overshoot!).
-        \item \textbf{CV Phase ($v_{\mathrm{bat}} \to V_{\mathrm{cv}}$):} Voltage PI naturally takes over and tapers charging current smoothly toward zero.
-        \item \textbf{Discharge:} EMS / DC-bus droop commands $i_{\mathrm{ref}}^* < 0$ subject to $v_{\mathrm{bat}} > V_{\min}$.
-      \end{itemize}
+      \includegraphics[width=\textwidth,height=0.76\textheight,keepaspectratio]{battery_cc_cv_control.pdf}
     \end{column}
-    \begin{column}{0.48\textwidth}
-      \centering
-      \includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{battery_cc_cv_control.pdf}
+    \begin{column}{0.56\textwidth}
+      \begin{itemize}\scriptsize\setlength{\itemsep}{1pt}
+        \item \textbf{CC Phase ($v_{\mathrm{bat}} < V_{\mathrm{cv}}$):} the battery is far from full, so the voltage PI asks for more than allowed: $i_{\mathrm{cv}}^* > I_{\mathrm{cc},\max} \implies \min(\cdot)$ selects $I_{\mathrm{cc},\max}$. The battery charges at constant current and its voltage rises. The CV integrator must be clamped meanwhile, otherwise it winds up and causes a voltage overshoot when CV starts (clamp CV integrator for zero overshoot!).
+        \item \textbf{CV Phase ($v_{\mathrm{bat}} \to V_{\mathrm{cv}}$):} as the voltage error shrinks, $i_{\mathrm{cv}}^*$ falls below $I_{\mathrm{cc},\max}$. The voltage PI naturally takes over and tapers charging current smoothly toward zero while holding $v_{\mathrm{bat}} = V_{\mathrm{cv}}$. Charging ends when the current drops below a small cut-off value.
+        \item \textbf{Discharge:} EMS / DC-bus droop commands $i_{\mathrm{ref}}^* < 0$ subject to $v_{\mathrm{bat}} > V_{\min}$. The same leg simply runs in Boost mode.
+      \end{itemize}
     \end{column}
   \end{columns}
 \end{frame}
 
-\begin{frame}{EV Chargers (AC OBC, DC Fast \& V2G) \& Fuel Cell Stages}
+\begin{frame}{EV Chargers: AC On-Board, DC Fast \& V2G}
+  \vspace{-0.6em}
+  \centering
+  \resizebox{0.92\textwidth}{!}{%
+  \begin{tikzpicture}[
+    font=\small,
+    blk/.style={draw, rectangle, rounded corners=2pt, minimum height=1.0cm, minimum width=2.2cm, align=center},
+    arr/.style={{Stealth[length=2.2mm]}-{Stealth[length=2.2mm]}, thick}
+  ]
+    \node[blk, fill=gray!12] (grid) at (0,0) {AC grid\\$1\phi$ / $3\phi$};
+    \node[blk, fill=tGreenBlue!10, right=1.2cm of grid] (pfc) {PFC / AFE\\(AC $\to$ DC)};
+    \node[blk, fill=gray!6, right=1.2cm of pfc] (link) {DC link\\$400\text{--}800\text{ V}$};
+    \node[blk, fill=tOrange!12, right=1.2cm of link] (dab) {Isolated DAB\\(CC--CV)};
+    \node[blk, fill=myRed!10, right=1.2cm of dab] (pack) {EV pack\\$400\text{ V}/800\text{ V}$};
+    \draw[arr] (grid) -- (pfc);
+    \draw[arr] (pfc) -- (link);
+    \draw[arr] (link) -- (dab);
+    \draw[arr] (dab) -- (pack);
+    \node[below=0.15cm of pfc, font=\footnotesize, align=center] {unity PF,\\low $\mathrm{THD}_I$};
+    \node[below=0.15cm of dab, font=\footnotesize, align=center] {isolation,\\battery current};
+  \end{tikzpicture}}
+  \vspace{0.1em}
+  \begin{itemize}\scriptsize\setlength{\itemsep}{3pt}
+    \item Every EV charger is the \textbf{same two-stage chain}: a front-end that draws clean sinusoidal current from the grid and regulates a DC link, followed by an isolated DC--DC stage that controls the battery current with the CC--CV logic of the previous slides.
+    \item \textbf{AC Level-2 (On-Board Charger, OBC, $3.7\text{--}22\text{ kW}$):} $1\phi/3\phi$ \textbf{PFC / AFE} ($400\text{--}800\text{ V}$ DC link) $\to$ \textbf{Isolated DAB} running CC--CV into the $400\text{ V}/800\text{ V}$ EV pack. It is inside the car, so its power is limited by size, weight and cost.
+    \item \textbf{DC Fast Charger (Off-Board, $50\text{--}350\text{ kW}$):} the same chain at much higher power, in the charging station: high-power $3\phi$ AFE + parallel isolated DC--DC modules bypass the small OBC and feed the pack directly.
+    \item \textbf{Vehicle-to-Grid (V2G):} with a bidirectional AFE + DAB, the chain can reverse power flow upon EMS command ($P_{\mathrm{ev}}^* < 0$), respecting the SoC the driver needs at departure. The car then acts as a battery storage unit for the microgrid.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Fuel Cell (PEMFC) DC--DC Stages}
+  \vspace{-0.4em}
   \begin{columns}[T]
-    \begin{column}{0.48\textwidth}
-      \begin{block}{EV Charging Conversion Chains}
-        \scriptsize
-        \begin{itemize}\setlength{\itemsep}{2pt}
-          \item \textbf{AC Level-2 (On-Board Charger, $3.7\text{--}22\text{ kW}$):} $1\phi/3\phi$ \textbf{PFC / AFE} ($400\text{--}800\text{ V}$ DC link) $\to$ \textbf{Isolated DAB} running CC--CV into the $400\text{ V}/800\text{ V}$ EV pack.
-          \item \textbf{DC Fast Charger (Off-Board, $50\text{--}350\text{ kW}$):} High-power $3\phi$ AFE + parallel isolated DC--DC modules bypass the small OBC.
-          \item \textbf{Vehicle-to-Grid (V2G):} Bidirectional AFE + DAB reverse power flow upon EMS command ($P_{\mathrm{ev}}^* < 0$), respecting departure SoC!
-        \end{itemize}
-      \end{block}
-    \end{column}
-    \begin{column}{0.48\textwidth}
+    \begin{column}{0.50\textwidth}
       \begin{alertblock}{Fuel Cell (PEMFC) DC--DC Constraints}
         \scriptsize
-        \begin{itemize}\setlength{\itemsep}{2pt}
-          \item Stack terminal voltage is low ($24\text{--}100\text{ V}$) and droops steeply with load ($V\propto 1.2\to 0.65\text{ V/cell}$).
-          \item Requires an \textbf{interleaved Boost or isolated step-up DC--DC} with \textbf{low current ripple} ($<5\%$) to prevent membrane/catalyst aging.
-          \item \textbf{Current slew-rate limiter:} Caps $di_{\mathrm{fc}}/dt$ so air compressors do not starve the stack—transient steps are supplied by the DC-link \textbf{battery/supercap}!
+        \begin{itemize}\setlength{\itemsep}{3pt}
+          \item \textbf{Low, load-dependent voltage.} Stack terminal voltage is low ($24\text{--}100\text{ V}$) and droops steeply with load (from $\approx 0.95\text{--}1.0\text{ V/cell}$ open-circuit to $\approx 0.65\text{ V/cell}$ at rated load; $1.23\text{ V}$ is only the reversible limit). A step-up stage is therefore always needed to reach a \SI{400}{V} DC bus.
+          \item \textbf{Low current ripple.} The stage must be an \textbf{interleaved Boost or isolated step-up DC--DC} with \textbf{low current ripple} ($<5\%$) to prevent membrane/catalyst aging.
         \end{itemize}
       \end{alertblock}
     \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{block}{Slow fuel, fast load}
+        \scriptsize
+        \begin{itemize}\setlength{\itemsep}{3pt}
+          \item The stack's power follows the hydrogen and air supply, which is driven by a compressor and reacts in seconds.
+          \item \textbf{Current slew-rate limiter:} the DC--DC control caps $di_{\mathrm{fc}}/dt$ so air compressors do not starve the stack (a fast current step would deplete the oxygen at the cathode).
+          \item Fast load transients are therefore supplied by the DC-link \textbf{battery/supercap}, while the fuel cell follows the slow average power: a typical hybrid storage split.
+        \end{itemize}
+      \end{block}
+    \end{column}
   \end{columns}
 \end{frame}
 
 % =============================================================================
-\section{Rectifiers \& Active Front-Ends (AC $\to$ DC)}
+\section{Rectifiers \& Active Front-Ends (AC to DC)}
 % =============================================================================
 
-\begin{frame}{Single-Phase Diode Rectifiers \& Capacitive Filtering Trade-Off}
+\begin{frame}{Single-Phase Diode Rectifiers \& Capacitive Filtering}
   \vspace{-0.4em}
   \begin{columns}[c]
     \begin{column}{0.32\textwidth}
       \centering
-      \resizebox{0.92\textwidth}{!}{\input{images/schematics/rectifier_1ph.tex}}
+      \resizebox{0.84\textwidth}{!}{\input{images/schematics/rectifier_1ph.tex}}
       \vspace{0.15em}
-      {\tiny
+      {\scriptsize
       \textbf{Half-wave:} $V_{\mathrm{dc}} = \frac{V_p}{\pi}$\\
-      \textbf{Full-bridge:} $V_{\mathrm{dc}} = \frac{2V_p}{\pi}$
+      \textbf{Full-bridge:} $V_{\mathrm{dc}} = \frac{2V_p}{\pi}$\\
+      (average voltage without filter)
       }
     \end{column}
     \begin{column}{0.66\textwidth}
       \centering
-      \includegraphics[width=0.96\textwidth,height=0.60\textheight,keepaspectratio]{rectifiers_1ph.pdf}
+      \includegraphics[width=0.98\textwidth,height=0.66\textheight,keepaspectratio]{rectifiers_1ph.pdf}
     \end{column}
   \end{columns}
-  \vspace{-0.1em}
-  {\scriptsize \textbf{Trade-off:} Large $C_f$ smooths $v_{\mathrm{dc}}$, but diodes conduct only near AC peaks $\Rightarrow$ spiky $i_{\mathrm{ac}}$ (high $\mathrm{THD}_I$, $\mathrm{PF}\approx 0.5$). Grid codes ban uncontrolled capacitive rectifiers above $\sim 75\text{ W}$!}
+\end{frame}
+
+\begin{frame}{Why Capacitor-Filtered Rectifiers Pollute the Grid}
+  \vspace{-0.4em}
+  \begin{columns}[T]
+    \begin{column}{0.50\textwidth}
+      \begin{block}{How the diode bridge works}
+        \scriptsize
+        \begin{itemize}\setlength{\itemsep}{3pt}
+          \item A diode conducts only when its anode is above its cathode. In the full bridge, the two diodes connected to the highest and lowest AC potentials conduct, so the output is $|v_{\mathrm{ac}}|$: both half-waves are used.
+          \item Without a filter the output pulsates between $0$ and $V_p$, with average $2V_p/\pi$.
+          \item A capacitor $C_f$ holds the voltage close to the peak $V_p$ between two peaks, discharging into the load.
+        \end{itemize}
+      \end{block}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{alertblock}{Trade-off}
+        \scriptsize Large $C_f$ smooths $v_{\mathrm{dc}}$, but diodes conduct only near AC peaks, when $|v_{\mathrm{ac}}|$ exceeds the capacitor voltage. All the charge must then be delivered in a short interval $\Rightarrow$ spiky $i_{\mathrm{ac}}$ (high $\mathrm{THD}_I$, $\mathrm{PF}\approx 0.5\text{--}0.65$). The bigger $C_f$, the narrower and higher the current spikes.
+      \end{alertblock}
+      \begin{block}{Grid codes}
+        \scriptsize IEC 61000-3-2 harmonic limits apply from $\SI{75}{W}$ and are not met by such rectifiers at charger power levels. Active rectifiers (next slides) are needed.
+      \end{block}
+    \end{column}
+  \end{columns}
 \end{frame}
 
 \begin{frame}{Three-Phase 6-Pulse Diode Rectifier}
   \vspace{-0.4em}
   \begin{columns}[c]
-    \begin{column}{0.38\textwidth}
+    \begin{column}{0.36\textwidth}
       \centering
-      \resizebox{0.94\textwidth}{!}{\input{images/schematics/rectifier_3ph.tex}}
+      \resizebox{0.8\textwidth}{!}{\input{images/schematics/rectifier_3ph.tex}}
     \end{column}
-    \begin{column}{0.60\textwidth}
+    \begin{column}{0.62\textwidth}
       \centering
-      \includegraphics[width=\textwidth,height=0.53\textheight,keepaspectratio]{rectifier_3ph_6pulse.pdf}
+      \includegraphics[width=\textwidth,height=0.38\textheight,keepaspectratio]{rectifier_3ph_6pulse.pdf}
     \end{column}
   \end{columns}
-  \vspace{0.2em}
-  \begin{columns}[c]
-    \begin{column}{0.70\textwidth}
-      \begin{itemize}\scriptsize\setlength{\itemsep}{1pt}
-        \item Six pulses per fundamental cycle (\SI{300}{Hz} ripple at \SI{50}{Hz}): $V_{\mathrm{dc}} = \frac{3\sqrt{2}}{\pi}V_{\mathrm{LL,rms}} \approx 1.35\,V_{\mathrm{LL,rms}}$.
-        \item Unidirectional; draws non-sinusoidal $5\text{th}/7\text{th}$ current harmonics ($\mathrm{PF}\approx 0.90\text{--}0.95$ with choke). Bidirectional BESS/EV chargers replace diodes with active switches!
-      \end{itemize}
-    \end{column}
-    \begin{column}{0.28\textwidth}
-      \raggedleft
-      \videolink{https://youtu.be/WVI8Z7p_rdY}{6-Pulse Rectifier}
-    \end{column}
-  \end{columns}
+  \vspace{0em}
+  \begin{itemize}\scriptsize\setlength{\itemsep}{2pt}
+    \item At each instant, the upper diode connected to the most positive phase and the lower diode connected to the most negative phase conduct. The output is the envelope of the line-to-line voltages: six pulses per fundamental cycle (\SI{300}{Hz} ripple at \SI{50}{Hz}), much smoother than single-phase: $V_{\mathrm{dc}} = \frac{3\sqrt{2}}{\pi}V_{\mathrm{LL,rms}} \approx 1.35\,V_{\mathrm{LL,rms}}$.
+    \item Each phase current is made of $120^\circ$ blocks instead of a sinusoid: the rectifier draws non-sinusoidal $5\text{th}/7\text{th}$ current harmonics ($\mathrm{PF}\approx 0.90\text{--}0.95$ with choke).
+    \item It is unidirectional: diodes can only carry power from AC to DC. Bidirectional BESS/EV chargers replace diodes with active switches!
+  \end{itemize}
+  \vspace{-0.5em}
+  \hfill\videolink{https://youtu.be/WVI8Z7p_rdY}{6-Pulse Rectifier}
 \end{frame}
 
-\begin{frame}{Single-Phase Boost PFC Rectifier (Unity Power Factor)}
-  \vspace{-0.4em}
-  \begin{columns}[c]
-    \begin{column}{0.52\textwidth}
+\begin{frame}{Single-Phase Boost PFC Rectifier (1/2): Principle}
+  \vspace{-0.8em}
+  \begin{columns}[T]
+    \begin{column}{0.53\textwidth}
       \centering
-      \begin{circuitikz}[scale=0.72, transform shape, american]
+      \begin{circuitikz}[scale=0.52, transform shape, american]
         \draw (0,0) to[sV, l=$v_{\mathrm{ac}}$] (0,2.2) -- (1.0,2.2);
         \draw (0,0) -- (1.0,0);
         \draw[thick, fill=gray!10] (1.0,-0.2) rectangle (2.6,2.4) node[midway, align=center, font=\scriptsize]{Diode\\Bridge};
@@ -437,48 +910,138 @@
         \draw (out) to[C, l=$C_{\mathrm{dc}}$] (6.6,0);
         \draw (2.6,0) -- (7.5,0);
         \draw (out) -- (7.5,2.2) node[right,font=\scriptsize]{$V_{\mathrm{dc}}\approx 400\text{ V}$};
-      \end{circuitikz}
-      \vspace{0.3em}
-      \begin{block}{Two Nested Loops}
-        \scriptsize
-        \begin{enumerate}\setlength{\itemsep}{1pt}
-          \item \textbf{Slow outer voltage PI} sets amplitude $I_{\mathrm{pk}}^*$ from $V_{\mathrm{dc}}^* - V_{\mathrm{dc}}$.
-          \item \textbf{Fast inner current PI} tracks $i_L^* = I_{\mathrm{pk}}^* \cdot \frac{|v_{\mathrm{ac}}|}{V_{\mathrm{pk}}}$!
-        \end{enumerate}
-      \end{block}
+      \end{circuitikz}\\[0em]
+      \begin{block}{Definition: Power Factor Correction (PFC)}
+    \scriptsize Shaping a rectifier's input current to be \textbf{sinusoidal and in phase with the grid voltage}: the grid sees a resistor ($\mathrm{PF}\approx 1$, low $\mathrm{THD}_I$). Recall $\mathrm{PF} = \cos\varphi_1 \cdot 1/\sqrt{1+\mathrm{THD}_I^2}$: a diode + capacitor rectifier already has $\cos\varphi_1 \approx 1$, so its problem is the \emph{distortion factor}, which is exactly what PFC fixes. \emph{Passive} PFC (line choke or LC filter) only reaches $\mathrm{PF}\approx 0.9$; \emph{active} PFC uses a converter, usually a Boost after the diode bridge (above).
+  \end{block}
     \end{column}
-    \begin{column}{0.46\textwidth}
-      \begin{itemize}\scriptsize\setlength{\itemsep}{3pt}
-        \item Placing a \textbf{Boost stage} (without input capacitor!) after the $1\phi$ bridge forces AC line current $i_{\mathrm{ac}}(t)$ to be a smooth sinusoid in phase with $v_{\mathrm{ac}}(t)$.
-        \item Achieves $\mathrm{THD}_I < 5\%$ and $\mathrm{PF} > 0.99$ while maintaining regulated $V_{\mathrm{dc}} \approx \SI{400}{V} > \hat{V}_{\mathrm{ac}}$ ($\SI{325}{V}$).
-        \item Standard front-end in EV on-board chargers and residential battery chargers.
+    \begin{column}{0.45\textwidth}
+      \begin{itemize}\scriptsize\setlength{\itemsep}{0pt}
+        \item Placing a \textbf{Boost stage} (no bulk capacitor before it, only a small HF film capacitor) after the $1\phi$ bridge forces AC line current $i_{\mathrm{ac}}(t)$ to be a smooth sinusoid in phase with $v_{\mathrm{ac}}(t)$.
+        \item \textbf{How:} the Boost input voltage is the rectified $|v_{\mathrm{ac}}|$, and its inductor current is controlled at every instant to follow a rectified sine. After the bridge, $i_{\mathrm{ac}}$ is then a full sine.
+        \item The Boost output must stay above the input peak at all times: $V_{\mathrm{dc}} \approx \SI{400}{V} > \hat{V}_{\mathrm{ac}}$ ($\SI{325}{V}$). The duty cycle varies over each half cycle, from close to $1$ near zero crossings to $1 - 325/400$ at the peak.
+        \item Achieves $\mathrm{THD}_I < 5\%$ and $\mathrm{PF} > 0.99$. Standard front-end in EV on-board chargers and residential battery chargers.
       \end{itemize}
     \end{column}
   \end{columns}
 \end{frame}
 
-\begin{frame}{Three-Phase Bidirectional PWM Active Front-End (AFE)}
+\begin{frame}{Single-Phase Boost PFC Rectifier (2/2): Two Nested Loops}
+  \vspace{-0.8em}
+  \centering
+  \resizebox{0.8\textwidth}{!}{%
+  \begin{tikzpicture}[
+    font=\small,
+    blk/.style={draw, rectangle, rounded corners=2pt, minimum height=0.95cm, minimum width=1.6cm, align=center, fill=tGreenBlue!8},
+    sum/.style={draw, circle, inner sep=0pt, minimum size=0.5cm},
+    mul/.style={draw, circle, inner sep=0pt, minimum size=0.5cm, fill=tOrange!15},
+    arr/.style={-{Stealth[length=2.2mm]}, thick}
+  ]
+    \node (vref) at (0,0) {$V_{\mathrm{dc}}^*$};
+    \node[sum, right=0.6cm of vref] (s1) {$\Sigma$};
+    \node[blk, right=0.7cm of s1] (piv) {Voltage PI\\(slow, $10\text{--}20$ Hz)};
+    \node[mul, right=1.1cm of piv] (m) {$\times$};
+    \node[above=0.55cm of m] (shape) {$|v_{\mathrm{ac}}|/V_{\mathrm{pk}}$ (template)};
+    \node[sum, right=1.0cm of m] (s2) {$\Sigma$};
+    \node[blk, right=0.7cm of s2] (pii) {Current PI\\(fast) $+\,d_{\mathrm{ff}}$};
+    \node[blk, right=0.8cm of pii, fill=gray!12, minimum width=2.2cm] (pfc) {Bridge + Boost\\$L$, $Q$, $D$, $C_{\mathrm{dc}}$};
+    \node[blk, below=0.9cm of piv, fill=gray!6] (filt) {LPF / notch\\\SI{100}{Hz}};
+
+    \draw[arr] (vref) -- node[below, pos=0.8]{$+$} (s1);
+    \draw[arr] (s1) -- (piv);
+    \draw[arr] (piv) -- node[above]{$I_{\mathrm{pk}}^*$} (m);
+    \draw[arr] (shape) -- (m);
+    \draw[arr] (m) -- node[above]{$i_L^*$} (s2);
+    \draw[arr] (s2) -- (pii);
+    \draw[arr] (pii) -- node[above]{$d$} (pfc);
+    \draw[arr, tOrange!90!black] (pfc.south) -- ++(0,-0.6) -| node[pos=0.25, below]{measured $i_L$} node[pos=0.92, right]{$-$} (s2.south);
+    \draw[arr, tGreenBlue!80!black] ($(pfc.south)+(0.7,0)$) -- ++(0,-1.45) -- node[below]{measured $v_{\mathrm{dc}}$} (filt.east);
+    \draw[arr, tGreenBlue!80!black] (filt.west) -| node[pos=0.9, right]{$-$} (s1.south);
+  \end{tikzpicture}}
+  \vspace{0em}
+  \begin{enumerate}\scriptsize\setlength{\itemsep}{0pt}
+    \item \textbf{Slow outer voltage PI} sets amplitude $I_{\mathrm{pk}}^*$ from $V_{\mathrm{dc}}^* - V_{\mathrm{dc}}$: more load means a lower $V_{\mathrm{dc}}$, hence a larger current amplitude drawn from the grid.
+    \item The \textbf{multiplier} shapes this amplitude with the rectified grid voltage: the inner reference is $i_L^* = I_{\mathrm{pk}}^* \cdot \frac{|v_{\mathrm{ac}}|}{V_{\mathrm{pk}}}$, a rectified sine in phase with $v_{\mathrm{ac}}$.
+    \item \textbf{Fast inner current PI} tracks $i_L^*$ within each half cycle and sets the Boost duty cycle $d$.
+    \item \textbf{Key constraint:} $v_{\mathrm{dc}}$ carries an unavoidable \SI{100}{Hz} ripple. The voltage loop must stay slow ($f_{\mathrm{bw},v} \approx 10\text{--}\SI{20}{Hz}$, often helped by a \SI{100}{Hz} filter), otherwise the ripple leaks into $I_{\mathrm{pk}}^*$ and distorts $i_{\mathrm{ac}}$ (3rd harmonic).
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Three-Phase PWM Active Front-End (1/3): Definition}
+  \vspace{-0.3em}
+  \begin{block}{Definition: Active Front-End (AFE)}
+    \scriptsize A \textbf{PWM rectifier built from force-commutated switches}, typically a $3\phi$ two-level VSC operated from its AC side. It regulates the DC-link voltage while drawing near-sinusoidal AC currents at a controllable power factor, and it can return power to the grid (bidirectional). \emph{Active} as opposed to passive diode front-ends; \emph{front-end} because it is the grid-side input stage of a drive, charger or BESS.
+  \end{block}
+  \begin{columns}[T]
+    \begin{column}{0.49\textwidth}
+      \begin{alertblock}{AFE vs.\ Boost PFC}
+        \scriptsize The $1\phi$ Boost PFC is a diode bridge plus one switch: it shapes the current, but it is unidirectional and only achieves unity PF (no $Q$ control). The AFE is a fully controlled bridge: bidirectional, with $P$ and $Q$ control.
+      \end{alertblock}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{exampleblock}{Capabilities}
+        \scriptsize \textbf{Full 4-quadrant capability:} Unity PF ($\mathrm{THD}_I < 3\%$), controllable $Q$ support, and seamless \textbf{bidirectional regeneration} ($\text{AC}\leftrightarrow\text{DC}$).
+      \end{exampleblock}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Three-Phase PWM Active Front-End (2/3): Hardware}
+  \vspace{-0.3em}
   \begin{columns}[T]
     \begin{column}{0.52\textwidth}
       \begin{block}{Same Hardware as a $3\phi$ VSC Inverter!}
         \scriptsize
-        \begin{itemize}\setlength{\itemsep}{2pt}
-          \item Replaces the 6-diode bridge with 6 force-commutated switches (IGBTs/SiC) + AC filter inductors $L_f$ and DC-link capacitor $C_{\mathrm{dc}}$.
-          \item \textbf{Controlled $V_{\mathrm{dc}}$:} Requires $V_{\mathrm{dc}} \ge \hat{V}_{\mathrm{LL}}$ ($\ge \SI{566}{V}$ for $\SI{400}{V}$ AC, typically $\SI{650}{V}\text{--}\SI{800}{V}$) so anti-parallel body diodes stay reverse-biased!
-          \item \textbf{Full 4-quadrant capability:} Unity PF ($\mathrm{THD}_I < 3\%$), controllable $Q$ support, and seamless \textbf{bidirectional regeneration} ($\text{AC}\leftrightarrow\text{DC}$).
+        \begin{itemize}\setlength{\itemsep}{1pt}
+          \item Replaces the 6-diode bridge with 6 force-commutated switches (IGBTs/SiC) + AC filter inductors $L_f$ and DC-link capacitor $C_{\mathrm{dc}}$. Each phase is one switching leg, as in the DC--DC part of this lecture.
+          \item Because every switch can be turned on and off at will, the converter synthesizes a controlled AC voltage behind $L_f$ and therefore controls the AC currents: their shape, their phase, and their direction.
         \end{itemize}
       \end{block}
     \end{column}
     \begin{column}{0.45\textwidth}
-      \begin{alertblock}{Bridge to Lecture 6}
-        \scriptsize
-        \begin{itemize}\setlength{\itemsep}{2pt}
-          \item A $3\phi$ Active Front-End is controlled identically to a \textbf{Grid-Following (GFL) VSC} regulating $V_{\mathrm{dc}}$ in the synchronous $dq$ frame—only the sign of $I_d^*$ flips!
-          \item Used in Type 4 wind rectifiers, microturbines, EV DC fast chargers, and Hybrid AC/DC Interlinking Converters.
-        \end{itemize}
-      \end{alertblock}
+      \begin{block}{DC-link voltage requirement}
+        \scriptsize \textbf{Controlled $V_{\mathrm{dc}}$:} Requires $V_{\mathrm{dc}} \ge \hat{V}_{\mathrm{LL}} = \SI{566}{V}$ with SVPWM / 3rd-harmonic injection, or $V_{\mathrm{dc}} \ge 2\hat{V}_{\mathrm{ph}} = \SI{653}{V}$ with plain SPWM ($\SI{400}{V}$ AC); typically $\SI{650}{V}\text{--}\SI{800}{V}$ so anti-parallel diodes stay reverse-biased (Lecture 6). Otherwise the bridge falls back to an uncontrolled diode rectifier.
+      \end{block}
     \end{column}
   \end{columns}
+\end{frame}
+
+\begin{frame}{Three-Phase PWM Active Front-End (3/3): Control}
+  \vspace{-0.8em}
+  \centering
+  \resizebox{0.8\textwidth}{!}{%
+  \begin{tikzpicture}[
+    font=\small,
+    blk/.style={draw, rectangle, rounded corners=2pt, minimum height=0.95cm, minimum width=1.6cm, align=center, fill=tGreenBlue!8},
+    sum/.style={draw, circle, inner sep=0pt, minimum size=0.5cm},
+    arr/.style={-{Stealth[length=2.2mm]}, thick}
+  ]
+    \node (vref) at (0,0) {$V_{\mathrm{dc}}^*$};
+    \node[sum, right=0.6cm of vref] (s1) {$\Sigma$};
+    \node[blk, right=0.7cm of s1] (piv) {DC-voltage\\PI};
+    \node[blk, right=2.2cm of piv, minimum height=2.4cm, minimum width=2.4cm] (cc) {Decoupled\\$dq$ current\\PI loops\\(Lecture 6)};
+    \node[blk, right=0.9cm of cc, fill=tOrange!12, minimum height=2.4cm] (pwm) {$dq \to abc$\\+ PWM};
+    \node[blk, right=0.9cm of pwm, fill=gray!12, minimum height=2.4cm, minimum width=2.2cm] (afe) {$3\phi$ bridge\\$L_f$, $C_{\mathrm{dc}}$};
+    \node[blk, below=0.4cm of pwm, fill=gray!6, minimum height=0.7cm] (pll) {PLL};
+    \node (qref) at ($(piv.east)+(0.6,-1.3)$) {$Q^* \to I_q^*$};
+
+    \draw[arr] (vref) -- node[below, pos=0.8]{$+$} (s1);
+    \draw[arr] (s1) -- (piv);
+    \draw[arr] (piv.east) -- node[above]{$I_d^*$} ($(cc.west)+(0,0.0)$);
+    \draw[arr] (qref) -| ($(cc.west)+(-0.4,-0.7)$) -- ($(cc.west)+(0,-0.7)$);
+    \draw[arr] (cc) -- node[above]{$e_{dq}^*$} (pwm);
+    \draw[arr] (pwm) -- node[above]{gates} (afe);
+    \draw[arr, gray!80!black] (afe.south) |- node[pos=0.75, below]{$v_{abc}$} (pll.east);
+    \draw[arr, gray!80!black] (pll.west) -| node[pos=0.3, below]{$\theta$} (cc.south);
+    \draw[arr, tGreenBlue!80!black] ($(afe.north)+(0.5,0)$) -- ++(0,1.0) -| node[pos=0.6, above]{measured $v_{\mathrm{dc}}$} node[pos=0.95, right]{$-$} (s1.north);
+    \draw[arr, tOrange!90!black] ($(afe.north)+(-0.5,0)$) -- ++(0,0.4) -| node[pos=0.3, above]{measured $i_{abc} \to i_{dq}$} (cc.north);
+  \end{tikzpicture}}
+  \vspace{0em}
+  \begin{itemize}\scriptsize\setlength{\itemsep}{0pt}
+    \item A $3\phi$ Active Front-End is controlled identically to a \textbf{Grid-Following (GFL) VSC} regulating $V_{\mathrm{dc}}$ in the synchronous $dq$ frame---only the sign of $I_d^*$ flips! The same cascade as the DC--DC stage: an outer DC-voltage loop sets the active current $I_d^*$, inner current loops track it.
+    \item A \textbf{PLL} gives the grid angle $\theta$ used for the $abc \leftrightarrow dq$ transformations; $I_q^*$ sets the reactive power (zero for unity PF).
+    \item Used in Type 4 wind rectifiers, microturbines, EV DC fast chargers, and Hybrid AC/DC Interlinking Converters. Details of $dq$, PLL and current loops: \textbf{Lecture 6}.
+  \end{itemize}
 \end{frame}
 
 % =============================================================================
@@ -501,8 +1064,8 @@
       \begin{exampleblock}{Companion Notebooks \& Demos}
         \scriptsize
         \begin{itemize}\setlength{\itemsep}{2.5pt}
-          \item \texttt{notebooks/01\_power\_electronics\_waveforms.ipynb}: Rectifier PF/THD, DC--DC ripple \& inverter spectra.
-          \item \texttt{examples/mod2\_dcdc\_and\_droop\_demo.py}: Closed-loop bidirectional battery CC--CV + load-step discharge simulation!
+          \item \texttt{notebooks/\allowbreak 01\_power\_\allowbreak electronics\_\allowbreak waveforms.ipynb}: Rectifier PF/THD, DC--DC ripple \& inverter spectra.
+          \item \texttt{examples/\allowbreak mod2\_dcdc\_\allowbreak and\_droop\_demo.py}: Closed-loop bidirectional battery CC--CV + load-step discharge simulation!
           \item \textbf{Next (Lecture 6):} Three-phase \& single-phase VSC inverters, $dq0$, PLL, and GFL control.
         \end{itemize}
       \end{exampleblock}

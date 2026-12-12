@@ -2,7 +2,7 @@
 
 This microgrids course is given at the Master's level at the Université de Liège (ULiège).
 The goal of this course is to be applied and practical, combining physical component modeling, hardware-in-the-loop inverter control, and mathematical optimization & forecasting.
-For full details on the course structure, learning outcomes, assessment criteria, and schedule, see the [Teaching Agreement / Engagement Pédagogique (2025–2026)](teaching_agreement_2026.md).
+For full details on the course structure and learning outcomes, see the [Teaching Agreement / Engagement Pédagogique](teaching_agreement_2026.md).
 
 ### Prerequisites:
 - Notions of electrical circuits analysis ([Livre Circuits Électriques ELEC0053](https://github.com/bcornelusse/livre_circuits_electriques_ELEC0053/))
@@ -15,32 +15,30 @@ For full details on the course structure, learning outcomes, assessment criteria
 
 ---
 
-# Course Schedule (2025–2026)
+# Course Schedule (2026–2027)
+
+The course is organized in **three modules**. Sessions take place on **Thursday mornings** (second quadrimester, February–May 2027). The schedule below is generated from [`schedule.csv`](schedule.csv).
 
 | Date | Week | Topic | Materials & Code |
 | :--- | :---: | :--- | :--- |
 | | | **Module 1: Microgrid Foundations & Components** | |
-| February 5 | 1 | Introduction (grid context, markets, control hierarchy pointers) | [Slides](slides/1_intro_and_organization/1_intro_and_organization.pdf) |
-| | | Microgrid architectures, high-level PE interfaces & connection rules | [Slides](slides/2_architectures/2_architectures.pdf) |
-| | | Distributed power generation sources (Wind, PV, Fuel Cells, Microturbines, ICE) | [Slides](slides/3_power_sources/3_power_sources.pdf) |
-| | | Energy storage systems | [Slides](slides/4_storage/4_storage.pdf) |
-| February 12 | 2 | **Assignment 1 (20%)**: Lab microgrid visit & architecture report | Submit on eCampus |
-| | | Hands-on session: PV + storage system discovery & design | SMA Sunny Design Web |
-| February 19 | 3 | Industrial site visit (AIM PV + storage infrastructure) | Field visit |
-| February 27–Mar 5 | 4–5 | Industrial site design review & feedback with engineers | Discussion session |
+| February 4 | 1 | Introduction & course organization | [Slides](slides/1_intro_and_organization/1_intro_and_organization.pdf) |
+|  |  | Microgrid Architectures & Interface Overview | [Slides](slides/2_architectures/2_architectures.pdf) |
+|  |  | Distributed Power Generation Sources | [Slides](slides/3_power_sources/3_power_sources.pdf) |
+| February 11 | 2 | Energy Storage Systems | [Slides](slides/4_storage/4_storage.pdf) |
+|  |  | B37 lab microgrid visit & PV + storage discovery |  |
 | | | **Module 2: Power Electronics Interfaces & Real-Time Microgrid Control** | |
-| March 12 | 6 | DC–DC converters, chargers (MPPT, CC–CV, EV) & rectifiers (PFC, AFE) | [Slides](slides/5_dcdc_rectifiers_and_chargers/5_dcdc_rectifiers_and_chargers.pdf) · [Waveforms Notebook](notebooks/01_power_electronics_waveforms.ipynb) |
-| | | Inverters (VSC), PWM spectra, L/LC/LCL filters, $dq0$, PLL & GFL control | [Slides](slides/6_inverters_and_gfl_control/6_inverters_and_gfl_control.pdf) · [CC-CV & Droop Demo](examples/mod2_dcdc_and_droop_demo.py) |
-| March 19 | 7 | Grid-Forming (GFM), AC/DC droop, $P/f$ shift, VSM, islanding & Synchrocheck | [Slides](slides/7_gfm_coordination_and_transitions/7_gfm_coordination_and_transitions.pdf) · [Control Demo](examples/mod2_inverter_control_demo.py) |
-| | | **Assignment 2 (40%)**: Real-time control of the lab microgrid (Typhoon-HIL) | [Statement](projects/ELEN0445_microgrids_lab_in_Typhoon_Hil-v2.pdf) · [Starter Files](projects/ELEN0445_assignment3_THiL_filesv3.zip) |
-| April 2 | 9 | Mentored work session on Assignment 2 (Typhoon-HIL) | |
+| February 18 | 3 | DC–DC Converters, Chargers & Rectifiers | [Slides](slides/5_dcdc_rectifiers_and_chargers/5_dcdc_rectifiers_and_chargers.pdf) · [Waveforms Notebook](notebooks/01_power_electronics_waveforms.ipynb) · [CC–CV & Droop Demo](examples/mod2_dcdc_and_droop_demo.py) |
+| February 25 | 4 | Inverters (VSC), Synchronization & Grid-Following Control | [Slides](slides/6_inverters_and_gfl_control/6_inverters_and_gfl_control.pdf) |
+| March 4 | 5 | *(to be defined)* |  |
+| March 11 | 6 | Industrial site visit (to be confirmed) |  |
+| March 18 | 7 | Grid-Forming Control, Real-Time Coordination & Transitions | [Slides](slides/7_gfm_coordination_and_transitions/7_gfm_coordination_and_transitions.pdf) · [Inverter Control Demo](examples/mod2_inverter_control_demo.py) |
 | | | **Module 3: Microgrid Optimization, Forecasting & Sizing (Self-Standing)** | |
-| March 26 | 8 | Introduction to optimization, physics primer & real-time LP dispatch | [Intro Slides](slides/opt_1_intro/opt_1_intro.pdf) · [RT Slides](slides/opt_2_RT/opt_2_RT.pdf) · [Stage 1 Lab](module3/labs/01_realtime_control.ipynb) |
-| | | Linear programming warm-up notebooks (Pyomo + HiGHS) | [Notebook 1](notebooks/LP%20example%201.ipynb) · [Notebook 2](notebooks/LP%20example%202.ipynb) · [Module 3 Guide](module3/README.md) |
-| April 9 | 10 | Microgrid forecasting (persistence, ARX, quantile pinball LP) | [Slides](slides/opt_3_forecasting/opt_3_forecasting.pdf) · [Stage 2 Lab](module3/labs/02_forecasting.ipynb) |
-| April 16 | 11 | Operational planning & MPC; optimal sizing considerations | [Planning Slides](slides/opt_4_planning/opt_4_planning.pdf) · [Sizing Slides](slides/opt_5_sizing/opt_5_sizing.pdf) · [Stage 3](module3/labs/03_planning_and_mpc.ipynb) · [Stage 4](module3/labs/04_optimal_sizing.ipynb) |
-| | | **Assignment 3 (40%)**: Forecasting, operational planning & sizing | [Description](Homeworks/OPSizing/%C2%B5G_Pres_HW4_1.pdf) · [Files](Homeworks/OPSizing/HW4_1.zip) |
-| May 7 | 12 | Presentation of Assignment 2 & Q&A session on Assignment 3 | |
+| March 25 | 8 | Optimization and forecasting module overview / Real-time optimization in microgrids | [Intro Slides](slides/opt_1_intro/opt_1_intro.pdf) · [RT Slides](slides/opt_2_RT/opt_2_RT.pdf) · [Stage 1 Lab](module3/labs/01_realtime_control.ipynb) · [LP Notebook 1](notebooks/LP%20example%201.ipynb) · [LP Notebook 2](notebooks/LP%20example%202.ipynb) · [Module 3 Guide](module3/README.md) |
+| April 1 | 9 | Forecasting energy time series | [Slides](slides/opt_3_forecasting/opt_3_forecasting.pdf) · [Stage 2 Lab](module3/labs/02_forecasting.ipynb) |
+| April 8 | 10 | Operational Planning | [Slides](slides/opt_4_planning/opt_4_planning.pdf) · [Stage 3 Lab](module3/labs/03_planning_and_mpc.ipynb) |
+| April 15 | 11 | Optimal Sizing of Microgrids | [Slides](slides/opt_5_sizing/opt_5_sizing.pdf) · [Stage 4 Lab](module3/labs/04_optimal_sizing.ipynb) |
+| May 13 | 12 | Industrial site design review & feedback with engineers |  |
 
 ---
 
@@ -71,5 +69,15 @@ pip install --no-deps -e module3
 make test
 make sim
 ```
+
+### Building the slides
+
+Slides are LaTeX Beamer decks in `slides/<deck>/` (`<deck>.tex` + `content.tex`). To compile one or more decks and get a summary of errors and overfull boxes (logs in `slides/_build_logs/`):
+
+```bash
+bash compile_slides.sh 5_dcdc_rectifiers_and_chargers 6_inverters_and_gfl_control
+```
+
+Without arguments it compiles every deck. `make slides` also compiles all decks; `make all` runs `test`, `sim` and `slides`.
 
 For full details on the standalone Module 3 simulator, configs, and progressive lab workflow, see [`module3/README.md`](module3/README.md) and [`examples/README.md`](examples/README.md).

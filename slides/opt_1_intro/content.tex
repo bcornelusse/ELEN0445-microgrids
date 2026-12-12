@@ -223,6 +223,25 @@
   \end{itemize}
 \end{frame}
 
+\begin{frame}{Notation Across the Module 3 Lectures}
+  \small
+  Each lecture uses the notation of its source papers. Same quantity, different symbols:\\[0.4em]
+  \footnotesize\renewcommand{\arraystretch}{1.15}
+  \begin{tabular}{@{}l c c c@{}}
+    \toprule
+    \textbf{Quantity} & \textbf{RT control} & \textbf{Planning (this primer)} & \textbf{Sizing} \\
+    \midrule
+    Battery ch./disch. & $p^{\text{bat}}$ (signed, $>0$: disch.) & $p^{\text{bat,c}}_t$, $p^{\text{bat,d}}_t \ge 0$ & $\theta^+_{b,p}$, $\theta^-_{b,p}$ \\
+    State of charge & $S_t$ (measured) & $s_t$ [kWh] & $s_{b,p}$ \\
+    Efficiencies & -- & $\eta^c$, $\eta^d$ & $\eta^+_b$, $\eta^-_b$ \\
+    Grid import / export & -- (off-grid) & $p^{\text{imp}}_t$, $p^{\text{exp}}_t$ [kW] & $i^{\text{grid}}_p$, $e^{\text{grid}}_p$ [kWh] \\
+    Prices & $\pi^{\text{gen}}$ & $\pi^{\text{imp}}_t$, $\pi^{\text{exp}}_t$, $\pi^{\text{peak}}$ & $\pi^{\cdot}$ \\
+    Time step & $\Delta t \approx 1$ s & $\Delta t$ [h] (15 min) & $\Delta_t$, period $p$ \\
+    \bottomrule
+  \end{tabular}\\[0.5em]
+  {\footnotesize Conventions that never change: lowercase = decision variable, uppercase or Greek = parameter, $\pi$ = price, $\eta$ = efficiency.}
+\end{frame}
+
 \begin{frame}{Module 3 Companion: The \texttt{microgrid\_sim} 4-Stage Pipeline}
   \begin{block}{Hands-On Simulation Architecture (\texttt{module3/})}
     \footnotesize Using \textbf{Pyomo + HiGHS} (\texttt{appsi\_highs}), you will progressively implement and validate four components inside a causal \texttt{MicrogridSimulator}:
